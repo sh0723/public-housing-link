@@ -1,0 +1,30 @@
+:root {
+  font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color: #17232d;
+  background-color: #f5f8f7;
+  font-synthesis: none;
+}
+
+body {
+  margin: 0;
+}
+
+.site-intro {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(4rem, 14vw, 9rem) 1.5rem 3rem;
+}
+
+.site-intro h1 {
+  margin: 0;
+  color: #144d40;
+  font-size: clamp(2.75rem, 8vw, 5rem);
+  letter-spacing: -0.06em;
+}
+
+.site-intro p {
+  margin: 1rem 0 0;
+  color: #475864;
+  font-size: clamp(1rem, 3vw, 1.25rem);
+  line-height: 1.6;
+}
