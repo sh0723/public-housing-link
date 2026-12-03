@@ -1,0 +1,114 @@
+package com.cheongyaklink.notice;
+
+import com.cheongyaklink.notice.domain.Notice;
+import com.cheongyaklink.notice.domain.NoticeStatus;
+import com.cheongyaklink.notice.repository.NoticeRepository;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class NoticeListTests {
+
+	private static final String YOUTH_RENTAL = "YOUTH_PURCHASE_RENTAL";
+	private static final LocalDate PUBLISHED_ON = LocalDate.of(2026, 12, 1);
+	private static final String OFFICIAL_URL = "https://example.org/notice";
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Autowired
+	private NoticeRepository notices;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@Test
+	void paginatesOpenNoticesAndKeepsAllTheirTracks() throws Exception {
+		Instant now = Instant.now();
+		Instant yesterday = now.minus(1, ChronoUnit.DAYS);
+		Instant tomorrow = now.plus(1, ChronoUnit.DAYS);
+		Instant nextWeek = now.plus(7, ChronoUnit.DAYS);
+
+		Notice earlierId = saveNotice("earlier-id", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		Notice first = saveNotice("first", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		Notice laterIdButOlderDate = saveNotice("older-date", YOUTH_RENTAL, NoticeStatus.PUBLISHED,
+				PUBLISHED_ON.minusDays(1), now);
+		Notice cancelled = saveNotice("cancelled", YOUTH_RENTAL, NoticeStatus.CANCELLED, PUBLISHED_ON, now);
+		Notice superseded = saveNotice("superseded", YOUTH_RENTAL, NoticeStatus.SUPERSEDED, PUBLISHED_ON, now);
+		Notice otherProgram = saveNotice("other-program", "HAPPY_HOUSING", NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		Notice upcoming = saveNotice("upcoming", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		saveTrack(laterIdButOlderDate, "open", yesterday, tomorrow);
+		saveTrack(earlierId, "open", yesterday, tomorrow);
+		saveTrack(first, "open", yesterday, tomorrow);
+		saveTrack(first, "upcoming", tomorrow, nextWeek);
+		saveTrack(cancelled, "cancelled", yesterday, tomorrow);
+		saveTrack(superseded, "superseded", yesterday, tomorrow);
+		saveTrack(otherProgram, "open", yesterday, tomorrow);
+		saveTrack(upcoming, "upcoming", tomorrow, nextWeek);
+
+		mvc.perform(get("/api/notices").param("housingProgram", YOUTH_RENTAL)
+				.param("openOnly", "true").param("size", "1"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.totalElements").value(3))
+				.andExpect(jsonPath("$.totalPages").value(3))
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].title").value("first"))
+				.andExpect(jsonPath("$.items[0].officialNoticeUrl").value(OFFICIAL_URL))
+				.andExpect(jsonPath("$.items[0].supplyTracks.length()").value(2))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationStatus").value("OPEN"))
+				.andExpect(jsonPath("$.items[0].supplyTracks[1].applicationStatus").value("UPCOMING"));
+
+		mvc.perform(get("/api/notices").param("housingProgram", YOUTH_RENTAL)
+				.param("openOnly", "true").param("page", "1").param("size", "1"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].title").value("earlier-id"));
+	}
+
+	@Test
+	void returnsAnEmptyPageWithDefaults() throws Exception {
+		mvc.perform(get("/api/notices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(0))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(20))
+				.andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@ParameterizedTest
+	@CsvSource({"page,-1", "page,2147483647", "size,0", "size,101", "size,invalid", "openOnly,invalid"})
+	void rejectsInvalidQueryParameters(String parameter, String value) throws Exception {
+		mvc.perform(get("/api/notices").param(parameter, value)).andExpect(status().isBadRequest());
+	}
+
+	private Notice saveNotice(String title, String housingProgram, NoticeStatus status, LocalDate publishedOn,
+			Instant now) {
+		return notices.save(new Notice("TEST", title, Map.of(), "LH", housingProgram, title, publishedOn,
+				OFFICIAL_URL, status, now));
+	}
+
+	private void saveTrack(Notice notice, String trackName, Instant opensAt, Instant closesAt) {
+		jdbc.update("""
+				insert into supply_tracks (notice_id, track_key, track_name, opens_at, closes_at)
+				values (?, ?, ?, ?, ?)
+				""", notice.getId(), trackName, trackName, Timestamp.from(opensAt), Timestamp.from(closesAt));
+	}
+}

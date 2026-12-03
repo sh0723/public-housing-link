@@ -1,0 +1,88 @@
+package com.cheongyaklink.notice.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Map;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Getter
+@NoArgsConstructor
+@Table(name = "notices", uniqueConstraints = @UniqueConstraint(
+		name = "uk_notices_source_external_notice_id", columnNames = {"source", "external_notice_id"}))
+public class Notice {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(nullable = false, length = 32)
+	private String source;
+
+	@Column(name = "external_notice_id", nullable = false, length = 128)
+	private String externalNoticeId;
+
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name = "source_detail_keys", nullable = false)
+	private Map<String, String> sourceDetailKeys;
+
+	@Column(nullable = false)
+	private String issuer;
+
+	@Column(name = "housing_program", nullable = false, length = 64)
+	private String housingProgram;
+
+	@Column(nullable = false, length = 512)
+	private String title;
+
+	@Column(name = "published_on", nullable = false)
+	private LocalDate publishedOn;
+
+	@Column(name = "official_notice_url", nullable = false, length = 2048)
+	private String officialNoticeUrl;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false, length = 32)
+	private NoticeStatus status;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "supersedes_notice_id", foreignKey = @ForeignKey(name = "fk_notices_supersedes_notice"))
+	private Notice supersedesNotice;
+
+	@Column(name = "last_synced_at", nullable = false)
+	private Instant lastSyncedAt;
+
+	public Notice(String source, String externalNoticeId, Map<String, String> sourceDetailKeys,
+			String issuer, String housingProgram, String title, LocalDate publishedOn,
+			String officialNoticeUrl, NoticeStatus status, Instant lastSyncedAt) {
+		this.source = source;
+		this.externalNoticeId = externalNoticeId;
+		this.sourceDetailKeys = Map.copyOf(sourceDetailKeys);
+		this.issuer = issuer;
+		this.housingProgram = housingProgram;
+		this.title = title;
+		this.publishedOn = publishedOn;
+		this.officialNoticeUrl = officialNoticeUrl;
+		this.status = status;
+		this.lastSyncedAt = lastSyncedAt;
+	}
+
+}
