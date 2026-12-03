@@ -1,0 +1,22 @@
+name: cheongyaklink-local
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: cheongyak_link
+      MYSQL_USER: cheongyak_link
+      MYSQL_PASSWORD: ${CHEONGYAK_DB_PASSWORD:?Set CHEONGYAK_DB_PASSWORD in .env.local}
+      MYSQL_ROOT_PASSWORD: ${CHEONGYAK_DB_ROOT_PASSWORD:?Set CHEONGYAK_DB_ROOT_PASSWORD in .env.local}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  mysql-data:

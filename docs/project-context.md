@@ -88,10 +88,15 @@
 
 로컬 실행 명령
 
+백엔드는 Docker Desktop을 실행한 상태에서 시작한다. 처음 실행하는 환경이라면 `backend/.env.example`을 `backend/.env.local`로 복사하고 MySQL 애플리케이션 계정과 관리자 계정의 비밀번호를 각각 설정한다.
+
 ```bash
 cd ~/Desktop/public-housing-link/backend
-./gradlew bootRun
+docker compose --env-file .env.local up -d --wait
+./gradlew bootRun --args='--spring.profiles.active=local'
 ```
+
+로컬 DB는 `127.0.0.1:3307`의 `cheongyak_link`를 사용한다. 기본 Gradle 테스트는 별도의 MySQL 없이 인메모리 H2로 실행한다.
 
 ```bash
 cd ~/Desktop/public-housing-link/frontend
