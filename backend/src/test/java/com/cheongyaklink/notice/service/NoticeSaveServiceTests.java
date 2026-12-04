@@ -1,0 +1,93 @@
+package com.cheongyaklink.notice.service;
+
+import com.cheongyaklink.notice.domain.Notice;
+import com.cheongyaklink.notice.domain.SupplyTrack;
+import com.cheongyaklink.notice.enums.NoticeStatus;
+import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class NoticeSaveServiceTests {
+
+	private static final Instant SYNCED_AT = Instant.parse("2026-12-04T00:00:00Z");
+	private static final Instant OPENS_AT = Instant.parse("2026-12-07T01:00:00Z");
+	private static final Instant CLOSES_AT = Instant.parse("2026-12-08T08:00:00Z");
+	private static final String APPLICATION_URL = "https://apply.lh.or.kr/lhapply/apply/main.do";
+
+	@Autowired
+	private NoticeSaveService saveService;
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@Test
+	void updatesTheSameNoticeAndTrackWithoutClearingConfirmedFields() {
+		String externalId = "update-sample";
+		saveService.save(snapshot(externalId, "First title", SYNCED_AT, CLOSES_AT));
+		long noticeId = noticeId(externalId);
+		long trackId = trackId(noticeId);
+		jdbc.update("update supply_tracks set application_url = ? where id = ?", APPLICATION_URL, trackId);
+
+		saveService.save(snapshot(externalId, "Updated title", SYNCED_AT.plusSeconds(60), null));
+		assertThat(closeTime(trackId)).isEqualTo(CLOSES_AT);
+
+		Instant extendedDeadline = CLOSES_AT.plusSeconds(3600);
+		saveService.save(snapshot(externalId, "Extended notice", SYNCED_AT.plusSeconds(120), extendedDeadline));
+		saveService.save(snapshot(externalId, "Stale notice", SYNCED_AT.plusSeconds(30), CLOSES_AT));
+		assertThat(noticeId(externalId)).isEqualTo(noticeId);
+		assertThat(trackId(noticeId)).isEqualTo(trackId);
+		assertThat(closeTime(trackId)).isEqualTo(extendedDeadline);
+		assertThat(jdbc.queryForObject("select title from notices where id = ?", String.class, noticeId))
+				.isEqualTo("Extended notice");
+		assertThat(jdbc.queryForObject("select application_url from supply_tracks where id = ?", String.class, trackId))
+				.isEqualTo(APPLICATION_URL);
+	}
+
+	@Test
+	void rollsBackTheNoticeWhenItsTrackCannotBeSaved() {
+		String externalId = "rollback-sample";
+		Notice notice = notice(externalId, "Should roll back", SYNCED_AT);
+		SupplyTrack invalidTrack = new SupplyTrack(notice, "invalid", null);
+
+		assertThatThrownBy(() -> saveService.save(new CollectedNotice(notice, List.of(invalidTrack))))
+				.isInstanceOf(DataAccessException.class);
+		assertThat(jdbc.queryForObject("select count(*) from notices where source = 'LH' and external_notice_id = ?",
+				Long.class, externalId)).isZero();
+	}
+
+	private long noticeId(String externalId) {
+		return jdbc.queryForObject("select id from notices where source = 'LH' and external_notice_id = ?",
+				Long.class, externalId);
+	}
+
+	private long trackId(long noticeId) {
+		return jdbc.queryForObject("select id from supply_tracks where notice_id = ?", Long.class, noticeId);
+	}
+
+	private Instant closeTime(long trackId) {
+		return jdbc.queryForObject("select closes_at from supply_tracks where id = ?",
+				(row, rowNum) -> row.getObject("closes_at", java.time.OffsetDateTime.class).toInstant(), trackId);
+	}
+
+	private CollectedNotice snapshot(String externalId, String title, Instant syncedAt, Instant closesAt) {
+		Notice notice = notice(externalId, title, syncedAt);
+		SupplyTrack track = new SupplyTrack(notice, "general", "일반공급", closesAt == null ? null : OPENS_AT,
+				closesAt, "ONLINE", "LH_DETAIL_API");
+		return new CollectedNotice(notice, List.of(track));
+	}
+
+	private Notice notice(String externalId, String title, Instant syncedAt) {
+		return new Notice("LH", externalId, Map.of("SPL_INF_TP_CD", "050"), "LH", "PUBLIC_SALE", title,
+				LocalDate.of(2026, 12, 3), "https://apply.lh.or.kr/", NoticeStatus.PUBLISHED, syncedAt);
+	}
+}

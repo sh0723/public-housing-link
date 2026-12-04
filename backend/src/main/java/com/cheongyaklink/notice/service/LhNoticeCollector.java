@@ -1,6 +1,7 @@
 package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClient;
+import com.cheongyaklink.client.LhNoticeClientException;
 import com.cheongyaklink.client.dto.LhNoticeDetailResponse.Schedule;
 import com.cheongyaklink.client.dto.LhNoticeListResponse;
 import com.cheongyaklink.notice.domain.Notice;
@@ -15,6 +16,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,11 +25,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class LhNoticeCollector {
 
+	private static final Logger log = LoggerFactory.getLogger(LhNoticeCollector.class);
 	private static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
 	private static final DateTimeFormatter LH_DATE = DateTimeFormatter.ofPattern("uuuu.MM.dd")
 			.withResolverStyle(ResolverStyle.STRICT);
@@ -43,8 +48,18 @@ public class LhNoticeCollector {
 
 	public CollectedPage collectPage(String category, int page, int size, LocalDate from, LocalDate to) {
 		LhNoticeListResponse response = client.fetchPage(category, page, size, from, to);
-		List<CollectedNotice> collected = response.items().stream().map(this::collect).flatMap(Optional::stream).toList();
-		return new CollectedPage(collected, response.totalCount());
+		List<CollectedNotice> collected = new ArrayList<>();
+		int failedDetails = 0;
+		for (LhNoticeListResponse.Item item : response.items()) {
+			try {
+				collect(item).ifPresent(collected::add);
+			} catch (LhNoticeClientException exception) {
+				failedDetails++;
+				log.warn("LH notice detail could not be collected for PAN_ID {}: {}",
+						item.externalNoticeId(), exception.getMessage());
+			}
+		}
+		return new CollectedPage(List.copyOf(collected), response.totalCount(), response.items().size(), failedDetails);
 	}
 
 	public Optional<CollectedNotice> collect(LhNoticeListResponse.Item item) {
@@ -187,7 +202,7 @@ public class LhNoticeCollector {
 		return clean(value).replaceAll("\\s+", "");
 	}
 
-	public record CollectedPage(List<CollectedNotice> notices, int upstreamTotalCount) {
+	public record CollectedPage(List<CollectedNotice> notices, int upstreamTotalCount, int sourceRowCount, int failedDetails) {
 	}
 
 	public record CollectedNotice(Notice notice, List<SupplyTrack> supplyTracks) {

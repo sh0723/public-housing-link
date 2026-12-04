@@ -94,4 +94,17 @@ public class SupplyTrack {
 	public boolean hasEligibilityRules() {
 		return eligibilityRules != null && !eligibilityRules.isEmpty();
 	}
+
+	public void refreshFrom(SupplyTrack snapshot) {
+		trackName = snapshot.trackName;
+		if (snapshot.opensAt != null && snapshot.closesAt != null) {
+			opensAt = snapshot.opensAt;
+			closesAt = snapshot.closesAt;
+			scheduleSource = snapshot.scheduleSource;
+			scheduleSourceUrl = snapshot.scheduleSourceUrl;
+		}
+		if (snapshot.applicationMethod != null) {
+			applicationMethod = snapshot.applicationMethod;
+		}
+	}
 }
