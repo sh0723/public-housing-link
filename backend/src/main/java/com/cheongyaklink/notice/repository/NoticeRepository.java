@@ -14,7 +14,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			select notice from Notice notice
 			where (:housingProgram is null or notice.housingProgram = :housingProgram)
 			  and (:openOnly = false or (
-			    notice.status = com.cheongyaklink.notice.domain.NoticeStatus.PUBLISHED
+			    notice.status = com.cheongyaklink.notice.enums.NoticeStatus.PUBLISHED
 			    and exists (
 			      select track.id from SupplyTrack track
 			      where track.notice = notice and track.opensAt <= :now and track.closesAt > :now

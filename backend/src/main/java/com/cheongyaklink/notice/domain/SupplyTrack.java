@@ -82,6 +82,15 @@ public class SupplyTrack {
 		this.trackName = trackName;
 	}
 
+	public SupplyTrack(Notice notice, String trackKey, String trackName, Instant opensAt, Instant closesAt,
+			String applicationMethod, String scheduleSource) {
+		this(notice, trackKey, trackName);
+		this.opensAt = opensAt;
+		this.closesAt = closesAt;
+		this.applicationMethod = applicationMethod;
+		this.scheduleSource = scheduleSource;
+	}
+
 	public boolean hasEligibilityRules() {
 		return eligibilityRules != null && !eligibilityRules.isEmpty();
 	}

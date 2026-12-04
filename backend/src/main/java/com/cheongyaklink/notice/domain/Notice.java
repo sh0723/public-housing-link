@@ -1,5 +1,6 @@
 package com.cheongyaklink.notice.domain;
 
+import com.cheongyaklink.notice.enums.NoticeStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

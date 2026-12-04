@@ -1,6 +1,6 @@
 package com.cheongyaklink.notice.dto;
 
-import com.cheongyaklink.notice.domain.NoticeStatus;
+import com.cheongyaklink.notice.enums.NoticeStatus;
 import java.time.LocalDate;
 import java.util.List;
 

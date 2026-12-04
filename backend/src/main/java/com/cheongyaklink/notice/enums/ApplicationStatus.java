@@ -1,4 +1,4 @@
-package com.cheongyaklink.notice.domain;
+package com.cheongyaklink.notice.enums;
 
 import java.time.Instant;
 
