@@ -6,12 +6,15 @@ export const housingPrograms = new Map([
 
 export type ApplicationStatus = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'NEEDS_CONFIRMATION'
 
-export type SupplyTrack = {
-  id: number
-  trackName: string
+export type ApplicationSchedule = {
   opensAt: string | null
   closesAt: string | null
   applicationStatus: ApplicationStatus
+}
+
+export type SupplyTrack = ApplicationSchedule & {
+  id: number
+  trackName: string
   applicationMethod: string | null
   applicationUrl: string | null
   applicationUrlType: string | null
@@ -25,6 +28,7 @@ export type Notice = {
   publishedOn: string
   status: 'PUBLISHED' | 'CANCELLED' | 'SUPERSEDED'
   officialNoticeUrl: string
+  applicationSchedule?: ApplicationSchedule | null
   supplyTracks: SupplyTrack[]
 }
 
