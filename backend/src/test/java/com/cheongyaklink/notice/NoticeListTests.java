@@ -1,7 +1,7 @@
 package com.cheongyaklink.notice;
 
 import com.cheongyaklink.notice.domain.Notice;
-import com.cheongyaklink.notice.domain.NoticeStatus;
+import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import java.sql.Timestamp;
 import java.time.Instant;

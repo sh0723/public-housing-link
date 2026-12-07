@@ -1,6 +1,6 @@
 package com.cheongyaklink.notice.dto;
 
-import com.cheongyaklink.notice.domain.ApplicationStatus;
+import com.cheongyaklink.notice.enums.ApplicationStatus;
 import java.time.Instant;
 
 public record SupplyTrackResponse(

@@ -1,12 +1,12 @@
 package com.cheongyaklink.notice.service;
 
-import com.cheongyaklink.notice.domain.ApplicationStatus;
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.dto.NoticeListRequest;
 import com.cheongyaklink.notice.dto.NoticeListResponse;
 import com.cheongyaklink.notice.dto.NoticeResponse;
 import com.cheongyaklink.notice.dto.SupplyTrackResponse;
+import com.cheongyaklink.notice.enums.ApplicationStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
 import java.time.Instant;

@@ -1,5 +1,6 @@
 package com.cheongyaklink.notice.domain;
 
+import com.cheongyaklink.notice.enums.NoticeStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,6 +19,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -85,4 +87,19 @@ public class Notice {
 		this.lastSyncedAt = lastSyncedAt;
 	}
 
+	public void refreshFrom(Notice snapshot) {
+		Map<String, String> detailKeys = new HashMap<>(sourceDetailKeys);
+		detailKeys.putAll(snapshot.sourceDetailKeys);
+		sourceDetailKeys = Map.copyOf(detailKeys);
+		issuer = snapshot.issuer;
+		housingProgram = snapshot.housingProgram;
+		title = snapshot.title;
+		publishedOn = snapshot.publishedOn;
+		officialNoticeUrl = snapshot.officialNoticeUrl;
+		markSynced(snapshot.lastSyncedAt);
+	}
+
+	public void markSynced(Instant synchronizedAt) {
+		lastSyncedAt = synchronizedAt;
+	}
 }

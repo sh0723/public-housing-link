@@ -82,7 +82,29 @@ public class SupplyTrack {
 		this.trackName = trackName;
 	}
 
+	public SupplyTrack(Notice notice, String trackKey, String trackName, Instant opensAt, Instant closesAt,
+			String applicationMethod, String scheduleSource) {
+		this(notice, trackKey, trackName);
+		this.opensAt = opensAt;
+		this.closesAt = closesAt;
+		this.applicationMethod = applicationMethod;
+		this.scheduleSource = scheduleSource;
+	}
+
 	public boolean hasEligibilityRules() {
 		return eligibilityRules != null && !eligibilityRules.isEmpty();
+	}
+
+	public void refreshFrom(SupplyTrack snapshot) {
+		trackName = snapshot.trackName;
+		if (snapshot.opensAt != null && snapshot.closesAt != null) {
+			opensAt = snapshot.opensAt;
+			closesAt = snapshot.closesAt;
+			scheduleSource = snapshot.scheduleSource;
+			scheduleSourceUrl = snapshot.scheduleSourceUrl;
+		}
+		if (snapshot.applicationMethod != null) {
+			applicationMethod = snapshot.applicationMethod;
+		}
 	}
 }
