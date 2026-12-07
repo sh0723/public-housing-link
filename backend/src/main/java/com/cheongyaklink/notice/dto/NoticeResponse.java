@@ -12,5 +12,6 @@ public record NoticeResponse(
 		LocalDate publishedOn,
 		NoticeStatus status,
 		String officialNoticeUrl,
+		NoticeApplicationScheduleResponse applicationSchedule,
 		List<SupplyTrackResponse> supplyTracks) {
 }

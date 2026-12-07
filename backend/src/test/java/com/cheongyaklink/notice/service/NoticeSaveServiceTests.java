@@ -3,7 +3,10 @@ package com.cheongyaklink.notice.service;
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.NoticeStatus;
+import com.cheongyaklink.notice.repository.NoticeRepository;
+import com.cheongyaklink.notice.service.LhNoticeCollector.ApplicationPeriod;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
+import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedSchedules;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +30,8 @@ class NoticeSaveServiceTests {
 
 	@Autowired
 	private NoticeSaveService saveService;
+	@Autowired
+	private NoticeRepository noticeRepository;
 	@Autowired
 	private JdbcTemplate jdbc;
 
@@ -59,10 +64,27 @@ class NoticeSaveServiceTests {
 		Notice notice = notice(externalId, "Should roll back", SYNCED_AT);
 		SupplyTrack invalidTrack = new SupplyTrack(notice, "invalid", null);
 
-		assertThatThrownBy(() -> saveService.save(new CollectedNotice(notice, List.of(invalidTrack))))
+		assertThatThrownBy(() -> saveService.save(new CollectedNotice(notice,
+				new CollectedSchedules(List.of(invalidTrack), ApplicationPeriod.UNKNOWN))))
 				.isInstanceOf(DataAccessException.class);
 		assertThat(jdbc.queryForObject("select count(*) from notices where source = 'LH' and external_notice_id = ?",
 				Long.class, externalId)).isZero();
+	}
+
+	@Test
+	void insertsAndRefreshesACommonPeriodWithoutOverwritingItWithAnUnknownPeriod() {
+		Notice snapshot = notice("common-period", "Common period", SYNCED_AT);
+		saveService.save(new CollectedNotice(snapshot,
+				new CollectedSchedules(List.of(), new ApplicationPeriod(OPENS_AT, CLOSES_AT))));
+		Instant extendedClose = CLOSES_AT.plusSeconds(3600);
+		saveService.refreshSchedules(snapshot, new CollectedSchedules(List.of(), new ApplicationPeriod(OPENS_AT, extendedClose)),
+				SYNCED_AT.plusSeconds(60));
+		saveService.refreshSchedules(snapshot, new CollectedSchedules(List.of(), ApplicationPeriod.UNKNOWN),
+				SYNCED_AT.plusSeconds(120));
+
+		Notice stored = noticeRepository.findBySourceAndExternalNoticeId("LH", "common-period").orElseThrow();
+		assertThat(stored.getApplicationOpensAt()).isEqualTo(OPENS_AT);
+		assertThat(stored.getApplicationClosesAt()).isEqualTo(extendedClose);
 	}
 
 	private long noticeId(String externalId) {
@@ -83,7 +105,7 @@ class NoticeSaveServiceTests {
 		Notice notice = notice(externalId, title, syncedAt);
 		SupplyTrack track = new SupplyTrack(notice, "general", "일반공급", closesAt == null ? null : OPENS_AT,
 				closesAt, "ONLINE", "LH_DETAIL_API");
-		return new CollectedNotice(notice, List.of(track));
+		return new CollectedNotice(notice, new CollectedSchedules(List.of(track), ApplicationPeriod.UNKNOWN));
 	}
 
 	private Notice notice(String externalId, String title, Instant syncedAt) {

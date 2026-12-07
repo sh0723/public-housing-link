@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,6 +85,31 @@ class NoticeListTests {
 	}
 
 	@Test
+	void filtersByCommonPeriodOnlyWhenThereIsNoConfirmedTrackPeriod() throws Exception {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+		Instant yesterday = now.minus(1, ChronoUnit.DAYS);
+		Instant tomorrow = now.plus(1, ChronoUnit.DAYS);
+		Notice commonOnly = saveNotice("common-only", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		commonOnly.updateApplicationSchedule(yesterday, tomorrow);
+		Notice unconfirmedTrack = saveNotice("unconfirmed-track", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		unconfirmedTrack.updateApplicationSchedule(yesterday, tomorrow);
+		saveTrack(unconfirmedTrack, "unknown", null, null);
+		Notice closedTrack = saveNotice("closed-track", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		closedTrack.updateApplicationSchedule(yesterday, tomorrow);
+		saveTrack(closedTrack, "closed", yesterday.minus(1, ChronoUnit.DAYS), yesterday);
+		Notice cancelled = saveNotice("cancelled-common", YOUTH_RENTAL, NoticeStatus.CANCELLED, PUBLISHED_ON, now);
+		cancelled.updateApplicationSchedule(yesterday, tomorrow);
+
+		mvc.perform(get("/api/notices").param("housingProgram", YOUTH_RENTAL).param("openOnly", "true"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.items[*].title", containsInAnyOrder("common-only", "unconfirmed-track")))
+				.andExpect(jsonPath("$.items[*].applicationSchedule.opensAt",
+						containsInAnyOrder(yesterday.toString(), yesterday.toString())))
+				.andExpect(jsonPath("$.items[*].applicationSchedule.applicationStatus", containsInAnyOrder("OPEN", "OPEN")));
+	}
+
+	@Test
 	void returnsAnEmptyPageWithDefaults() throws Exception {
 		mvc.perform(get("/api/notices"))
 				.andExpect(status().isOk())
@@ -109,6 +135,7 @@ class NoticeListTests {
 		jdbc.update("""
 				insert into supply_tracks (notice_id, track_key, track_name, opens_at, closes_at)
 				values (?, ?, ?, ?, ?)
-				""", notice.getId(), trackName, trackName, Timestamp.from(opensAt), Timestamp.from(closesAt));
+				""", notice.getId(), trackName, trackName, opensAt == null ? null : Timestamp.from(opensAt),
+				closesAt == null ? null : Timestamp.from(closesAt));
 	}
 }

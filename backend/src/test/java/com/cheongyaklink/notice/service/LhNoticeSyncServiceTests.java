@@ -12,6 +12,8 @@ import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
+import com.cheongyaklink.notice.service.LhNoticeCollector.ApplicationPeriod;
+import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedSchedules;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -65,6 +67,10 @@ class LhNoticeSyncServiceTests {
 		store("0004", today, null, null);
 		store("0006", olderDate, null, null);
 		store("0007", olderDate, now.plus(1, ChronoUnit.DAYS), now.plus(2, ChronoUnit.DAYS));
+		Notice commonNotice = new Notice("LH", "0008", DETAIL_CODES, "LH", "YOUTH_PURCHASE_RENTAL", "공통 일정 공고",
+				olderDate, "https://apply.lh.or.kr/", NoticeStatus.PUBLISHED, Instant.EPOCH);
+		saveService.save(new CollectedNotice(commonNotice, new CollectedSchedules(List.of(),
+				new ApplicationPeriod(now.minus(1, ChronoUnit.DAYS), now.plus(1, ChronoUnit.DAYS)))));
 		SupplyTrack openTrack = track("0001");
 
 		Item listedOpen = listed("0001", today, "03");
@@ -82,8 +88,11 @@ class LhNoticeSyncServiceTests {
 		when(client.fetchDetail("0004", DETAIL_CODES)).thenReturn(extended);
 		when(client.fetchDetail("0005", DETAIL_CODES)).thenReturn(extended);
 		when(client.fetchDetail("0007", DETAIL_CODES)).thenReturn(detail(now.plus(1, ChronoUnit.DAYS), extendedClose));
+		String commonPeriod = LH_TIME.format(now.minus(1, ChronoUnit.DAYS)) + " ~ " + LH_TIME.format(extendedClose);
+		when(client.fetchDetail("0008", DETAIL_CODES))
+				.thenReturn(new LhNoticeDetailResponse(List.of(new Schedule(null, null, commonPeriod, null, null, null))));
 
-		assertThat(syncService.sync(from, today)).isEqualTo(new LhNoticeSyncService.SyncResult(4, 1, 0));
+		assertThat(syncService.sync(from, today)).isEqualTo(new LhNoticeSyncService.SyncResult(5, 1, 0));
 		verify(client).fetchDetail("0001", listedOpen.detailCodes());
 		verify(client, never()).fetchDetail(eq("0003"), anyMap());
 		verify(client, never()).fetchDetail(eq("0006"), anyMap());
@@ -91,6 +100,8 @@ class LhNoticeSyncServiceTests {
 		assertThat(track("0001").getClosesAt()).isEqualTo(extendedClose);
 		assertThat(track("0002").getClosesAt()).isEqualTo(recentClose);
 		assertThat(track("0007").getClosesAt()).isEqualTo(extendedClose);
+		assertThat(noticeRepository.findBySourceAndExternalNoticeId("LH", "0008").orElseThrow().getApplicationClosesAt())
+				.isEqualTo(extendedClose);
 
 		when(client.fetchDetail("0003", DETAIL_CODES)).thenReturn(extended);
 		syncService.refreshNotice("0003");
@@ -110,7 +121,7 @@ class LhNoticeSyncServiceTests {
 		Notice notice = new Notice("LH", id, DETAIL_CODES, "LH", "PUBLIC_SALE", "공공분양 모집공고",
 				publishedOn, "https://apply.lh.or.kr/", NoticeStatus.PUBLISHED, Instant.EPOCH);
 		SupplyTrack track = new SupplyTrack(notice, "LH:일반공급:", "일반공급", opensAt, closesAt, "ONLINE", "LH_DETAIL_API");
-		saveService.save(new CollectedNotice(notice, List.of(track)));
+		saveService.save(new CollectedNotice(notice, new CollectedSchedules(List.of(track), ApplicationPeriod.UNKNOWN)));
 	}
 
 	private SupplyTrack track(String panId) {

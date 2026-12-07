@@ -2,6 +2,7 @@ package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
+import com.cheongyaklink.notice.dto.NoticeApplicationScheduleResponse;
 import com.cheongyaklink.notice.dto.NoticeListRequest;
 import com.cheongyaklink.notice.dto.NoticeListResponse;
 import com.cheongyaklink.notice.dto.NoticeResponse;
@@ -48,10 +49,21 @@ public class NoticeService {
 		List<NoticeResponse> items = noticePage.getContent().stream()
 				.map(notice -> new NoticeResponse(notice.getId(), notice.getTitle(), notice.getIssuer(),
 						notice.getHousingProgram(), notice.getPublishedOn(), notice.getStatus(),
-						notice.getOfficialNoticeUrl(), tracksByNoticeId.getOrDefault(notice.getId(), List.of())))
+						notice.getOfficialNoticeUrl(), toApplicationSchedule(notice, now),
+						tracksByNoticeId.getOrDefault(notice.getId(), List.of())))
 				.toList();
 		return new NoticeListResponse(items, noticePage.getNumber(), noticePage.getSize(),
 				noticePage.getTotalElements(), noticePage.getTotalPages());
+	}
+
+	private NoticeApplicationScheduleResponse toApplicationSchedule(Notice notice, Instant now) {
+		Instant opensAt = notice.getApplicationOpensAt();
+		Instant closesAt = notice.getApplicationClosesAt();
+		ApplicationStatus status = ApplicationStatus.fromSchedule(opensAt, closesAt, now);
+		if (status == ApplicationStatus.NEEDS_CONFIRMATION) {
+			return null;
+		}
+		return new NoticeApplicationScheduleResponse(opensAt, closesAt, status);
 	}
 
 	private SupplyTrackResponse toSupplyTrackResponse(SupplyTrack track, Instant now) {

@@ -26,9 +26,15 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			  and (exists (
 			    select track.id from SupplyTrack track
 			    where track.notice = notice and track.opensAt < track.closesAt and track.closesAt >= :cutoff
-			  ) or (notice.publishedOn between :from and :to and not exists (
+			  ) or (not exists (
 			    select track.id from SupplyTrack track
 			    where track.notice = notice and track.opensAt < track.closesAt
+			  ) and (
+			    (notice.applicationOpensAt < notice.applicationClosesAt and notice.applicationClosesAt >= :cutoff)
+			    or (notice.publishedOn between :from and :to and (
+			      notice.applicationOpensAt is null or notice.applicationClosesAt is null
+			      or notice.applicationOpensAt >= notice.applicationClosesAt
+			    ))
 			  )))
 			order by notice.id
 			""")
@@ -43,10 +49,16 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			where (:housingProgram is null or notice.housingProgram = :housingProgram)
 			  and (:openOnly = false or (
 			    notice.status = com.cheongyaklink.notice.enums.NoticeStatus.PUBLISHED
-			    and exists (
+			    and (exists (
 			      select track.id from SupplyTrack track
 			      where track.notice = notice and track.opensAt <= :now and track.closesAt > :now
-			    )
+			    ) or (
+			      notice.applicationOpensAt <= :now and notice.applicationClosesAt > :now
+			      and not exists (
+			        select track.id from SupplyTrack track
+			        where track.notice = notice and track.opensAt < track.closesAt
+			      )
+			    ))
 			  ))
 			order by notice.publishedOn desc, notice.id desc
 			""")
