@@ -2,6 +2,7 @@ package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClient;
 import com.cheongyaklink.client.LhNoticeClientException;
+import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.HousingProgram;
 import java.time.Instant;
@@ -41,17 +42,17 @@ class LhNoticeCollectorTests {
 				{"HS_SBSC_ACP_TRG_CD_NM":"기관추천","ACP_DTTM":"2026.12.07 10:00 ~ 2026.12.08 17:00"}
 				""");
 
-		LhNoticeCollector.CollectedPage page = collector.collectPage("05", 1, 10, FROM, TO);
+		LhNoticeCollector.NoticePage page = collector.fetchPage("05", 1, 10, FROM, TO);
 
 		assertThat(page.upstreamTotalCount()).isEqualTo(3);
-		LhNoticeCollector.CollectedNotice collected = page.notices().getFirst();
-		assertThat(collected.notice().getExternalNoticeId()).isEqualTo("0000061217");
-		assertThat(collected.notice().getSourceDetailKeys()).containsEntry("CCR_CNNT_SYS_DS_CD", "02");
-		assertThat(collected.notice().getHousingProgram()).isEqualTo(HousingProgram.PUBLIC_SALE.name());
-		assertThat(collected.notice().getPublishedOn()).isEqualTo(LocalDate.of(2026, 12, 2));
-		assertThat(collected.supplyTracks()).extracting(SupplyTrack::getTrackName)
-				.containsExactly("일반공급", "기관추천");
-		SupplyTrack track = collected.supplyTracks().getFirst();
+		Notice notice = page.notices().getFirst();
+		assertThat(notice.getExternalNoticeId()).isEqualTo("0000061217");
+		assertThat(notice.getSourceDetailKeys()).containsEntry("CCR_CNNT_SYS_DS_CD", "02");
+		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.PUBLIC_SALE.name());
+		assertThat(notice.getPublishedOn()).isEqualTo(LocalDate.of(2026, 12, 2));
+		var tracks = collector.fetchTracks(notice);
+		assertThat(tracks).extracting(SupplyTrack::getTrackName).containsExactly("일반공급", "기관추천");
+		SupplyTrack track = tracks.getFirst();
 		assertThat(track.getOpensAt()).isEqualTo(Instant.parse("2026-12-14T01:00:00Z"));
 		assertThat(track.getClosesAt()).isEqualTo(Instant.parse("2026-12-15T08:00:00Z"));
 		assertThat(track.getApplicationMethod()).isEqualTo("ONLINE");
@@ -68,12 +69,13 @@ class LhNoticeCollectorTests {
 				{"SBD_LGO_NM":"B 단지","SBSC_ACP_ST_DT":"2026.12.14","SBSC_ACP_CLSG_DT":"2026.12.15"}
 				""");
 
-		LhNoticeCollector.CollectedNotice collected = collector.collectPage("06", 1, 10, FROM, TO).notices().getFirst();
+		Notice notice = collector.fetchPage("06", 1, 10, FROM, TO).notices().getFirst();
+		var tracks = collector.fetchTracks(notice);
 
-		assertThat(collected.notice().getHousingProgram()).isEqualTo(HousingProgram.HAPPY_HOUSING.name());
-		assertThat(collected.supplyTracks()).extracting(SupplyTrack::getTrackName).containsExactly("A 단지", "B 단지");
-		assertThat(collected.supplyTracks().getFirst().getClosesAt()).isEqualTo(Instant.parse("2026-12-15T08:00:00Z"));
-		assertThat(collected.supplyTracks().getLast().getClosesAt()).isNull();
+		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.HAPPY_HOUSING.name());
+		assertThat(tracks).extracting(SupplyTrack::getTrackName).containsExactly("A 단지", "B 단지");
+		assertThat(tracks.getFirst().getClosesAt()).isEqualTo(Instant.parse("2026-12-15T08:00:00Z"));
+		assertThat(tracks.getLast().getClosesAt()).isNull();
 		server.verify();
 	}
 
@@ -85,10 +87,10 @@ class LhNoticeCollectorTests {
 				 "SBSC_ACP_CLSG_DT":"2026.10.14"}
 				""");
 
-		LhNoticeCollector.CollectedNotice collected = collector.collectPage("13", 1, 10, FROM, TO).notices().getFirst();
+		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
 
-		assertThat(collected.notice().getHousingProgram()).isEqualTo(HousingProgram.YOUTH_PURCHASE_RENTAL.name());
-		assertThat(collected.supplyTracks()).isEmpty();
+		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.YOUTH_PURCHASE_RENTAL.name());
+		assertThat(collector.fetchTracks(notice)).isEmpty();
 		server.verify();
 	}
 
@@ -96,7 +98,7 @@ class LhNoticeCollectorTests {
 	void skipsAnUnconfirmedPublicSaleWithoutRequestingDetail() {
 		expectList("05", "0000059250", "05", "050", "02", "분양주택", "오피스텔 모집");
 
-		assertThat(collector.collectPage("05", 1, 10, FROM, TO).notices()).isEmpty();
+		assertThat(collector.fetchPage("05", 1, 10, FROM, TO).notices()).isEmpty();
 		server.verify();
 	}
 
@@ -105,7 +107,7 @@ class LhNoticeCollectorTests {
 		server.expect(request -> assertThat(request.getURI().getPath()).endsWith("/lhLeaseNoticeInfo1"))
 				.andRespond(withSuccess("[{\"resHeader\":[{\"SS_CODE\":\"N\"}],\"dsList\":[]}]", MediaType.APPLICATION_JSON));
 
-		assertThatThrownBy(() -> collector.collectPage("05", 1, 10, FROM, TO))
+		assertThatThrownBy(() -> collector.fetchPage("05", 1, 10, FROM, TO))
 				.isInstanceOf(LhNoticeClientException.class).hasMessageContaining("SS_CODE=Y");
 		server.verify();
 	}

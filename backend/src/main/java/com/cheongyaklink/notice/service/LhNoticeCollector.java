@@ -1,7 +1,6 @@
 package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClient;
-import com.cheongyaklink.client.LhNoticeClientException;
 import com.cheongyaklink.client.dto.LhNoticeDetailResponse.Schedule;
 import com.cheongyaklink.client.dto.LhNoticeListResponse;
 import com.cheongyaklink.notice.domain.Notice;
@@ -16,23 +15,18 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class LhNoticeCollector {
 
-	private static final Logger log = LoggerFactory.getLogger(LhNoticeCollector.class);
 	private static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
 	private static final DateTimeFormatter LH_DATE = DateTimeFormatter.ofPattern("uuuu.MM.dd")
 			.withResolverStyle(ResolverStyle.STRICT);
@@ -46,29 +40,17 @@ public class LhNoticeCollector {
 		this.client = client;
 	}
 
-	public CollectedPage collectPage(String category, int page, int size, LocalDate from, LocalDate to) {
+	public NoticePage fetchPage(String category, int page, int size, LocalDate from, LocalDate to) {
+		Instant fetchedAt = Instant.now();
 		LhNoticeListResponse response = client.fetchPage(category, page, size, from, to);
-		List<CollectedNotice> collected = new ArrayList<>();
-		int failedDetails = 0;
-		for (LhNoticeListResponse.Item item : response.items()) {
-			try {
-				collect(item).ifPresent(collected::add);
-			} catch (LhNoticeClientException exception) {
-				failedDetails++;
-				log.warn("LH notice detail could not be collected for PAN_ID {}: {}",
-						item.externalNoticeId(), exception.getMessage());
-			}
-		}
-		return new CollectedPage(List.copyOf(collected), response.totalCount(), response.items().size(), failedDetails);
+		List<Notice> notices = response.items().stream().map(item -> toNotice(item, fetchedAt))
+				.filter(Objects::nonNull).toList();
+		return new NoticePage(notices, response.totalCount(), response.items().size());
 	}
 
-	public Optional<CollectedNotice> collect(LhNoticeListResponse.Item item) {
-		Notice notice = toNotice(item, Instant.now());
-		if (notice == null) {
-			return Optional.empty();
-		}
-		List<Schedule> schedules = client.fetchDetail(item).schedules();
-		return Optional.of(new CollectedNotice(notice, toSupplyTracks(notice, schedules)));
+	public List<SupplyTrack> fetchTracks(Notice notice) {
+		List<Schedule> schedules = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys()).schedules();
+		return toSupplyTracks(notice, schedules);
 	}
 
 	private Notice toNotice(LhNoticeListResponse.Item item, Instant fetchedAt) {
@@ -202,7 +184,7 @@ public class LhNoticeCollector {
 		return clean(value).replaceAll("\\s+", "");
 	}
 
-	public record CollectedPage(List<CollectedNotice> notices, int upstreamTotalCount, int sourceRowCount, int failedDetails) {
+	public record NoticePage(List<Notice> notices, int upstreamTotalCount, int sourceRowCount) {
 	}
 
 	public record CollectedNotice(Notice notice, List<SupplyTrack> supplyTracks) {

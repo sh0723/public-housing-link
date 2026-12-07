@@ -96,6 +96,10 @@ public class Notice {
 		title = snapshot.title;
 		publishedOn = snapshot.publishedOn;
 		officialNoticeUrl = snapshot.officialNoticeUrl;
-		lastSyncedAt = snapshot.lastSyncedAt;
+		markSynced(snapshot.lastSyncedAt);
+	}
+
+	public void markSynced(Instant synchronizedAt) {
+		lastSyncedAt = synchronizedAt;
 	}
 }

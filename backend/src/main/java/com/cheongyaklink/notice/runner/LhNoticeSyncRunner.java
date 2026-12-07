@@ -24,18 +24,27 @@ class LhNoticeSyncRunner implements ApplicationRunner {
 	private final LhNoticeSyncService syncService;
 	private final String from;
 	private final String to;
+	private final String panId;
 
 	LhNoticeSyncRunner(LhNoticeSyncService syncService,
-			@Value("${cheongyak.lh.sync.from:}") String from, @Value("${cheongyak.lh.sync.to:}") String to) {
+			@Value("${cheongyak.lh.sync.from:}") String from, @Value("${cheongyak.lh.sync.to:}") String to,
+			@Value("${cheongyak.lh.sync.pan-id:}") String panId) {
 		this.syncService = syncService;
 		this.from = from;
 		this.to = to;
+		this.panId = panId;
 	}
 
 	@Override
 	public void run(ApplicationArguments arguments) {
+		if (!panId.isBlank()) {
+			String requestedPanId = panId.strip();
+			syncService.refreshNotice(requestedPanId);
+			log.info("Finished manual LH notice refresh for PAN_ID {}", requestedPanId);
+			return;
+		}
 		LocalDate publicationEnd = to.isBlank() ? LocalDate.now(SEOUL) : LocalDate.parse(to);
-		LocalDate publicationStart = from.isBlank() ? publicationEnd.minusDays(6) : LocalDate.parse(from);
+		LocalDate publicationStart = from.isBlank() ? publicationEnd.minusDays(2) : LocalDate.parse(from);
 		log.info("Starting manual LH notice sync for publication dates {} to {}", publicationStart, publicationEnd);
 		SyncResult result = syncService.sync(publicationStart, publicationEnd);
 		log.info("Manual LH notice sync finished. Saved notices: {}, failed notices: {}, failed list pages: {}",

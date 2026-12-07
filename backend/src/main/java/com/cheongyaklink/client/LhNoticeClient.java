@@ -58,13 +58,11 @@ public class LhNoticeClient {
 		return new LhNoticeListResponse(items, total);
 	}
 
-	public LhNoticeDetailResponse fetchDetail(LhNoticeListResponse.Item item) {
-		Map<String, String> parameters = item.detailCodes();
-		if (item.externalNoticeId() == null || item.externalNoticeId().isBlank()
-				|| !parameters.keySet().containsAll(REQUIRED_DETAIL_CODES)) {
+	public LhNoticeDetailResponse fetchDetail(String noticeId, Map<String, String> detailCodes) {
+		if (noticeId == null || noticeId.isBlank() || !detailCodes.keySet().containsAll(REQUIRED_DETAIL_CODES)) {
 			throw new LhNoticeClientException("LH notice lacks required detail request codes");
 		}
-		String noticeId = item.externalNoticeId().strip();
+		Map<String, String> parameters = new HashMap<>(detailCodes);
 		parameters.put("PAN_ID", noticeId);
 		List<ResponsePart> parts = fetch(DETAIL_PATH, detailServiceKey, parameters);
 		boolean differentNotice = parts.stream().map(ResponsePart::search)

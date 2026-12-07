@@ -3,6 +3,9 @@ package com.cheongyaklink.notice.repository;
 import com.cheongyaklink.notice.domain.Notice;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +15,25 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface NoticeRepository extends JpaRepository<Notice, Long> {
+	Optional<Notice> findBySourceAndExternalNoticeId(String source, String externalNoticeId);
+
+	List<Notice> findBySourceAndExternalNoticeIdIn(String source, Collection<String> externalNoticeIds);
+
+	@Query("""
+			select notice from Notice notice
+			where notice.source = :source
+			  and notice.status = com.cheongyaklink.notice.enums.NoticeStatus.PUBLISHED
+			  and (exists (
+			    select track.id from SupplyTrack track
+			    where track.notice = notice and track.opensAt < track.closesAt and track.closesAt >= :cutoff
+			  ) or (notice.publishedOn between :from and :to and not exists (
+			    select track.id from SupplyTrack track
+			    where track.notice = notice and track.opensAt < track.closesAt
+			  )))
+			order by notice.id
+			""")
+	List<Notice> findSyncCandidates(@Param("source") String source, @Param("cutoff") Instant cutoff,
+			@Param("from") LocalDate from, @Param("to") LocalDate to);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Notice> findForUpdateBySourceAndExternalNoticeId(String source, String externalNoticeId);
