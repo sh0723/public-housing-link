@@ -50,7 +50,7 @@ class LhNoticeCollectorTests {
 		assertThat(notice.getSourceDetailKeys()).containsEntry("CCR_CNNT_SYS_DS_CD", "02");
 		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.PUBLIC_SALE.name());
 		assertThat(notice.getPublishedOn()).isEqualTo(LocalDate.of(2026, 12, 2));
-		var tracks = collector.fetchTracks(notice);
+		var tracks = collector.fetchSchedules(notice).supplyTracks();
 		assertThat(tracks).extracting(SupplyTrack::getTrackName).containsExactly("일반공급", "기관추천");
 		SupplyTrack track = tracks.getFirst();
 		assertThat(track.getOpensAt()).isEqualTo(Instant.parse("2026-12-14T01:00:00Z"));
@@ -70,7 +70,7 @@ class LhNoticeCollectorTests {
 				""");
 
 		Notice notice = collector.fetchPage("06", 1, 10, FROM, TO).notices().getFirst();
-		var tracks = collector.fetchTracks(notice);
+		var tracks = collector.fetchSchedules(notice).supplyTracks();
 
 		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.HAPPY_HOUSING.name());
 		assertThat(tracks).extracting(SupplyTrack::getTrackName).containsExactly("A 단지", "B 단지");
@@ -80,7 +80,7 @@ class LhNoticeCollectorTests {
 	}
 
 	@Test
-	void classifiesYouthPurchaseRentalBySupplyCodeWithoutInventingTracks() {
+	void keepsTheYouthRentalCommonPeriodSeparateFromSupplyTracks() {
 		expectList("13", "2015122300020821", "26", "131", "03", "매입임대", "청년매입임대주택 예비입주자 모집");
 		expectDetail("2015122300020821", "131", "03", """
 				{"ACP_DTTM":"2026.10.12 10:00 ~ 2026.10.14 16:10","SBSC_ACP_ST_DT":"2026.10.12",
@@ -90,7 +90,23 @@ class LhNoticeCollectorTests {
 		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
 
 		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.YOUTH_PURCHASE_RENTAL.name());
-		assertThat(collector.fetchTracks(notice)).isEmpty();
+		var schedules = collector.fetchSchedules(notice);
+		assertThat(schedules.supplyTracks()).isEmpty();
+		assertThat(schedules.commonPeriod().opensAt()).isEqualTo(Instant.parse("2026-10-12T01:00:00Z"));
+		assertThat(schedules.commonPeriod().closesAt()).isEqualTo(Instant.parse("2026-10-14T07:10:00Z"));
+		server.verify();
+	}
+
+	@Test
+	void leavesTheCommonPeriodUnknownWhenUnnamedSchedulesDisagree() {
+		expectList("13", "2015122300020821", "26", "131", "03", "매입임대", "청년매입임대주택 예비입주자 모집");
+		expectDetail("2015122300020821", "131", "03", """
+				{"ACP_DTTM":"2026.10.12 10:00 ~ 2026.10.14 16:10"},
+				{"ACP_DTTM":"2026.10.12 10:00 ~ 2026.10.15 16:10"}
+				""");
+		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
+
+		assertThat(collector.fetchSchedules(notice).commonPeriod()).isEqualTo(LhNoticeCollector.ApplicationPeriod.UNKNOWN);
 		server.verify();
 	}
 

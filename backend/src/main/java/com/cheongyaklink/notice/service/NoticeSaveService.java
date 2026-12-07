@@ -5,7 +5,9 @@ import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
+import com.cheongyaklink.notice.service.LhNoticeCollector.ApplicationPeriod;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
+import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedSchedules;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -30,8 +32,9 @@ public class NoticeSaveService {
 		Notice notice = noticeRepository.findForUpdateBySourceAndExternalNoticeId(snapshot.getSource(),
 				snapshot.getExternalNoticeId()).orElse(null);
 		if (notice == null) {
+			updateCommonPeriod(snapshot, collected.schedules().commonPeriod());
 			Notice savedNotice = noticeRepository.save(snapshot);
-			for (SupplyTrack track : collected.supplyTracks()) {
+			for (SupplyTrack track : collected.schedules().supplyTracks()) {
 				saveTrack(savedNotice, track);
 			}
 			return;
@@ -41,15 +44,15 @@ public class NoticeSaveService {
 		}
 
 		notice.refreshFrom(snapshot);
-		refreshTracks(notice, collected.supplyTracks());
+		mergeSchedules(notice, collected.schedules());
 	}
 
 	@Transactional
-	public void refreshSchedules(Notice target, List<SupplyTrack> tracks, Instant fetchedAt) {
+	public void refreshSchedules(Notice target, CollectedSchedules schedules, Instant fetchedAt) {
 		Notice notice = noticeRepository.findForUpdateBySourceAndExternalNoticeId(target.getSource(),
 				target.getExternalNoticeId()).orElseThrow();
 		if (canRefresh(notice, fetchedAt)) {
-			refreshTracks(notice, tracks);
+			mergeSchedules(notice, schedules);
 			notice.markSynced(fetchedAt);
 		}
 	}
@@ -58,12 +61,13 @@ public class NoticeSaveService {
 		return notice.getStatus() == NoticeStatus.PUBLISHED && !fetchedAt.isBefore(notice.getLastSyncedAt());
 	}
 
-	private void refreshTracks(Notice notice, List<SupplyTrack> tracks) {
+	private void mergeSchedules(Notice notice, CollectedSchedules schedules) {
+		updateCommonPeriod(notice, schedules.commonPeriod());
 		Map<String, SupplyTrack> existingTracks = new HashMap<>();
 		for (SupplyTrack track : supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(notice.getId()))) {
 			existingTracks.put(track.getTrackKey(), track);
 		}
-		for (SupplyTrack track : tracks) {
+		for (SupplyTrack track : schedules.supplyTracks()) {
 			SupplyTrack existing = existingTracks.get(track.getTrackKey());
 			if (existing == null) {
 				saveTrack(notice, track);
@@ -71,6 +75,10 @@ public class NoticeSaveService {
 				existing.refreshFrom(track);
 			}
 		}
+	}
+
+	private void updateCommonPeriod(Notice notice, ApplicationPeriod period) {
+		notice.updateApplicationSchedule(period.opensAt(), period.closesAt());
 	}
 
 	private void saveTrack(Notice notice, SupplyTrack snapshot) {

@@ -72,6 +72,12 @@ public class Notice {
 	@Column(name = "last_synced_at", nullable = false)
 	private Instant lastSyncedAt;
 
+	@Column(name = "application_opens_at")
+	private Instant applicationOpensAt;
+
+	@Column(name = "application_closes_at")
+	private Instant applicationClosesAt;
+
 	public Notice(String source, String externalNoticeId, Map<String, String> sourceDetailKeys,
 			String issuer, String housingProgram, String title, LocalDate publishedOn,
 			String officialNoticeUrl, NoticeStatus status, Instant lastSyncedAt) {
@@ -101,5 +107,12 @@ public class Notice {
 
 	public void markSynced(Instant synchronizedAt) {
 		lastSyncedAt = synchronizedAt;
+	}
+
+	public void updateApplicationSchedule(Instant opensAt, Instant closesAt) {
+		if (opensAt != null && closesAt != null && opensAt.isBefore(closesAt)) {
+			applicationOpensAt = opensAt;
+			applicationClosesAt = closesAt;
+		}
 	}
 }

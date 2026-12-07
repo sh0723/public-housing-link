@@ -2,10 +2,10 @@ package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClientException;
 import com.cheongyaklink.notice.domain.Notice;
-import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
+import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedSchedules;
 import com.cheongyaklink.notice.service.LhNoticeCollector.NoticePage;
 import java.time.Duration;
 import java.time.Instant;
@@ -131,11 +131,11 @@ public class LhNoticeSyncService {
 	private void refresh(RefreshTarget target) {
 		Notice notice = target.notice();
 		Instant fetchedAt = Instant.now();
-		List<SupplyTrack> tracks = collector.fetchTracks(notice);
+		CollectedSchedules schedules = collector.fetchSchedules(notice);
 		if (target.fromList()) {
-			saveService.save(new CollectedNotice(notice, tracks));
+			saveService.save(new CollectedNotice(notice, schedules));
 		} else {
-			saveService.refreshSchedules(notice, tracks, fetchedAt);
+			saveService.refreshSchedules(notice, schedules, fetchedAt);
 		}
 	}
 

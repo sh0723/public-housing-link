@@ -48,9 +48,9 @@ public class LhNoticeCollector {
 		return new NoticePage(notices, response.totalCount(), response.items().size());
 	}
 
-	public List<SupplyTrack> fetchTracks(Notice notice) {
+	public CollectedSchedules fetchSchedules(Notice notice) {
 		List<Schedule> schedules = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys()).schedules();
-		return toSupplyTracks(notice, schedules);
+		return toSchedules(notice, schedules);
 	}
 
 	private Notice toNotice(LhNoticeListResponse.Item item, Instant fetchedAt) {
@@ -82,13 +82,17 @@ public class LhNoticeCollector {
 		};
 	}
 
-	private List<SupplyTrack> toSupplyTracks(Notice notice, List<Schedule> schedules) {
+	private CollectedSchedules toSchedules(Notice notice, List<Schedule> schedules) {
 		Map<String, SupplyTrack> tracks = new LinkedHashMap<>();
 		Set<String> ambiguousKeys = new HashSet<>();
+		Set<ApplicationPeriod> commonPeriods = new HashSet<>();
 		for (Schedule schedule : schedules) {
 			String target = clean(schedule.trackName());
 			String complex = clean(schedule.complexName());
 			if (target.isEmpty() && complex.isEmpty()) {
+				if (HousingProgram.YOUTH_PURCHASE_RENTAL.name().equals(notice.getHousingProgram())) {
+					commonPeriods.add(parsePeriod(schedule));
+				}
 				continue;
 			}
 			String key = "LH:" + compact(target) + ":" + compact(complex);
@@ -108,7 +112,9 @@ public class LhNoticeCollector {
 			}
 		}
 		ambiguousKeys.forEach(tracks::remove);
-		return List.copyOf(tracks.values());
+		ApplicationPeriod commonPeriod = commonPeriods.size() == 1
+				? commonPeriods.iterator().next() : ApplicationPeriod.UNKNOWN;
+		return new CollectedSchedules(List.copyOf(tracks.values()), commonPeriod);
 	}
 
 	private ApplicationPeriod parsePeriod(Schedule schedule) {
@@ -187,10 +193,13 @@ public class LhNoticeCollector {
 	public record NoticePage(List<Notice> notices, int upstreamTotalCount, int sourceRowCount) {
 	}
 
-	public record CollectedNotice(Notice notice, List<SupplyTrack> supplyTracks) {
+	public record CollectedNotice(Notice notice, CollectedSchedules schedules) {
 	}
 
-	private record ApplicationPeriod(Instant opensAt, Instant closesAt) {
-		private static final ApplicationPeriod UNKNOWN = new ApplicationPeriod(null, null);
+	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
+	}
+
+	record ApplicationPeriod(Instant opensAt, Instant closesAt) {
+		static final ApplicationPeriod UNKNOWN = new ApplicationPeriod(null, null);
 	}
 }
