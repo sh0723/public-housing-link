@@ -144,7 +144,7 @@ select, .button {
   gap: 0.45rem 0.75rem;
 }
 
-.notice-meta, .track-schedule, .track-action, .no-tracks {
+.notice-meta, .track-schedule, .track-action, .notice-note {
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -194,9 +194,27 @@ select, .button {
   padding-bottom: 0;
 }
 
+.track > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .track-heading {
   margin: 0 0 0.45rem;
   font-size: 1rem;
+}
+
+.track-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.schedule-toggle, .notice-note {
+  margin-top: 0.9rem;
+}
+
+.notice-note {
+  margin-bottom: 0;
 }
 
 .track-schedule {
@@ -253,6 +271,17 @@ select, .button {
 
 .feedback p {
   margin: 0 0 0.75rem;
+}
+
+.feedback p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 36rem) {
+  .track {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .pagination {

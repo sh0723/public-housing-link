@@ -1,3 +1,9 @@
+export const housingPrograms = new Map([
+  ['PUBLIC_SALE', '공공분양'],
+  ['HAPPY_HOUSING', '행복주택'],
+  ['YOUTH_PURCHASE_RENTAL', '청년 매입임대'],
+])
+
 export type ApplicationStatus = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'NEEDS_CONFIRMATION'
 
 export type SupplyTrack = {
