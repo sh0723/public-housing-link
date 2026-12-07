@@ -59,8 +59,9 @@ class LhNoticeSyncServiceTests {
 		LocalDate from = today.minusDays(2);
 		LocalDate olderDate = today.minusDays(30);
 		store("0001", olderDate, now.minus(1, ChronoUnit.DAYS), now.plus(1, ChronoUnit.DAYS));
-		store("0002", olderDate, now.minus(12, ChronoUnit.DAYS), now.minus(6, ChronoUnit.DAYS));
-		store("0003", olderDate, now.minus(20, ChronoUnit.DAYS), now.minus(8, ChronoUnit.DAYS));
+		Instant recentClose = now.minus(47, ChronoUnit.HOURS);
+		store("0002", olderDate, now.minus(12, ChronoUnit.DAYS), recentClose);
+		store("0003", olderDate, now.minus(20, ChronoUnit.DAYS), now.minus(49, ChronoUnit.HOURS));
 		store("0004", today, null, null);
 		store("0006", olderDate, null, null);
 		store("0007", olderDate, now.plus(1, ChronoUnit.DAYS), now.plus(2, ChronoUnit.DAYS));
@@ -88,7 +89,7 @@ class LhNoticeSyncServiceTests {
 		verify(client, never()).fetchDetail(eq("0006"), anyMap());
 		assertThat(track("0001").getId()).isEqualTo(openTrack.getId());
 		assertThat(track("0001").getClosesAt()).isEqualTo(extendedClose);
-		assertThat(track("0002").getClosesAt()).isEqualTo(now.minus(6, ChronoUnit.DAYS));
+		assertThat(track("0002").getClosesAt()).isEqualTo(recentClose);
 		assertThat(track("0007").getClosesAt()).isEqualTo(extendedClose);
 
 		when(client.fetchDetail("0003", DETAIL_CODES)).thenReturn(extended);

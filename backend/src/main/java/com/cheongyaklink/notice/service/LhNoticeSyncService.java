@@ -36,7 +36,7 @@ public class LhNoticeSyncService {
 	private final Duration refreshGracePeriod;
 
 	public LhNoticeSyncService(LhNoticeCollector collector, NoticeSaveService saveService,
-			NoticeRepository noticeRepository, @Value("${cheongyak.lh.sync.refresh-grace-days:7}") int graceDays) {
+			NoticeRepository noticeRepository, @Value("${cheongyak.lh.sync.refresh-grace-days:2}") int graceDays) {
 		if (graceDays < 0) {
 			throw new IllegalArgumentException("LH refresh grace days must not be negative");
 		}
