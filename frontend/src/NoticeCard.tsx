@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { housingPrograms } from './notices'
-import type { Notice, SupplyTrack } from './notices'
+import type { ApplicationSchedule, Notice, SupplyTrack } from './notices'
 
 const schedulePreviewSize = 3
 
@@ -53,23 +53,29 @@ function applicationLink(track: SupplyTrack) {
   return url && label ? { url, label } : undefined
 }
 
+function ScheduleDetails({ name, schedule }: { name: string; schedule: ApplicationSchedule }) {
+  return (
+    <div>
+      <h3 className="track-heading">
+        <span className="track-name">{name}</span>
+        <span className="badge" data-status={schedule.applicationStatus}>
+          {applicationStatuses[schedule.applicationStatus]}
+        </span>
+      </h3>
+      <dl className="track-schedule">
+        <div><dt>시작</dt><dd><ScheduleTime value={schedule.opensAt} /></dd></div>
+        <div><dt>마감</dt><dd><ScheduleTime value={schedule.closesAt} /></dd></div>
+      </dl>
+    </div>
+  )
+}
+
 function SupplyTrackRow({ track, link }: { track: SupplyTrack; link: ReturnType<typeof applicationLink> }) {
   const method = applicationMethods.get(track.applicationMethod ?? '')
 
   return (
     <li className="track">
-      <div>
-        <h3 className="track-heading">
-          <span className="track-name">{track.trackName}</span>
-          <span className="badge" data-status={track.applicationStatus}>
-            {applicationStatuses[track.applicationStatus]}
-          </span>
-        </h3>
-        <dl className="track-schedule">
-          <div><dt>시작</dt><dd><ScheduleTime value={track.opensAt} /></dd></div>
-          <div><dt>마감</dt><dd><ScheduleTime value={track.closesAt} /></dd></div>
-        </dl>
-      </div>
+      <ScheduleDetails name={track.trackName} schedule={track} />
       {(method || link) && (
         <div className="track-action">
           {method && <span>{method}</span>}
@@ -87,19 +93,25 @@ function SupplyTrackRow({ track, link }: { track: SupplyTrack; link: ReturnType<
 function NoticeSchedule({ notice }: { notice: Notice }) {
   const [expanded, setExpanded] = useState(false)
   const scheduleId = `notice-${notice.id}-schedule`
+  const commonSchedule = notice.applicationSchedule
   const rows = [...notice.supplyTracks]
     .sort((first, second) => Number(second.applicationStatus === 'OPEN') - Number(first.applicationStatus === 'OPEN'))
     .map((track) => ({ track, link: applicationLink(track) }))
   const remainingCount = rows.length - schedulePreviewSize
   const visibleRows = expanded ? rows : rows.slice(0, schedulePreviewSize)
 
-  if (rows.length === 0) {
+  if (!commonSchedule && rows.length === 0) {
     return <p className="notice-note">접수 일정은 공고 원문에서 확인해 주세요.</p>
   }
 
   return (
     <>
       <ul id={scheduleId} className="track-list" aria-label="접수 일정">
+        {commonSchedule && (
+          <li className="track">
+            <ScheduleDetails name="공고 전체 접수 기간" schedule={commonSchedule} />
+          </li>
+        )}
         {visibleRows.map(({ track, link }) => <SupplyTrackRow key={track.id} track={track} link={link} />)}
       </ul>
       {remainingCount > 0 && (
@@ -113,7 +125,9 @@ function NoticeSchedule({ notice }: { notice: Notice }) {
           {expanded ? '접수 일정 접기' : `접수 일정 ${remainingCount}개 더 보기`}
         </button>
       )}
-      {rows.some(({ link }) => !link) && <p className="notice-note">접수처는 공고 원문에서 확인해 주세요.</p>}
+      {(rows.length === 0 || rows.some(({ link }) => !link)) && (
+        <p className="notice-note">접수처는 공고 원문에서 확인해 주세요.</p>
+      )}
     </>
   )
 }
