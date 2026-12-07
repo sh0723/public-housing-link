@@ -10,6 +10,7 @@ import com.cheongyaklink.notice.service.LhNoticeCollector.NoticePage;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +26,10 @@ import org.springframework.transaction.TransactionException;
 @Service
 public class LhNoticeSyncService {
 
+	public static final String TIME_ZONE = "Asia/Seoul";
+
 	private static final Logger log = LoggerFactory.getLogger(LhNoticeSyncService.class);
+	private static final ZoneId SEOUL = ZoneId.of(TIME_ZONE);
 	private static final String SOURCE = "LH";
 	private static final List<String> CATEGORIES = List.of("05", "06", "13");
 	private static final int PAGE_SIZE = 50;
@@ -47,12 +51,15 @@ public class LhNoticeSyncService {
 	}
 
 	public SyncResult sync(LocalDate from, LocalDate to) {
-		if (from.isAfter(to)) {
+		LocalDate publicationEnd = to == null ? LocalDate.now(SEOUL) : to;
+		LocalDate publicationStart = from == null ? publicationEnd.minusDays(2) : from;
+		if (publicationStart.isAfter(publicationEnd)) {
 			throw new IllegalArgumentException("LH publication date range starts after it ends");
 		}
+		log.info("Collecting LH notices for publication dates {} to {}", publicationStart, publicationEnd);
 		Map<String, RefreshTarget> targets = new LinkedHashMap<>();
 		Instant cutoff = Instant.now().minus(refreshGracePeriod);
-		for (Notice notice : noticeRepository.findSyncCandidates(SOURCE, cutoff, from, to)) {
+		for (Notice notice : noticeRepository.findSyncCandidates(SOURCE, cutoff, publicationStart, publicationEnd)) {
 			targets.put(notice.getExternalNoticeId(), new RefreshTarget(notice, false));
 		}
 
@@ -61,7 +68,7 @@ public class LhNoticeSyncService {
 			for (int page = 1; ; page++) {
 				NoticePage result;
 				try {
-					result = collector.fetchPage(category, page, PAGE_SIZE, from, to);
+					result = collector.fetchPage(category, page, PAGE_SIZE, publicationStart, publicationEnd);
 				} catch (LhNoticeClientException exception) {
 					failedPages++;
 					log.warn("LH list request failed for category {} and page {}: {}", category, page, exception.getMessage());
@@ -91,6 +98,10 @@ public class LhNoticeSyncService {
 			}
 		}
 		return new SyncResult(savedNotices, failedNotices, failedPages);
+	}
+
+	public SyncResult syncRecentNotices() {
+		return sync(null, null);
 	}
 
 	public void refreshNotice(String panId) {
@@ -132,5 +143,8 @@ public class LhNoticeSyncService {
 	}
 
 	public record SyncResult(int savedNotices, int failedNotices, int failedPages) {
+		public boolean hasFailures() {
+			return failedNotices > 0 || failedPages > 0;
+		}
 	}
 }
