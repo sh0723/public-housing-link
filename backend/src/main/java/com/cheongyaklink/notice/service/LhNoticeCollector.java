@@ -89,9 +89,7 @@ public class LhNoticeCollector {
 			String target = clean(schedule.trackName());
 			String complex = clean(schedule.complexName());
 			if (target.isEmpty() && complex.isEmpty()) {
-				if (HousingProgram.YOUTH_PURCHASE_RENTAL.name().equals(notice.getHousingProgram())) {
-					commonPeriods.add(parsePeriod(schedule));
-				}
+				commonPeriods.add(parsePeriod(schedule));
 				continue;
 			}
 			String key = "LH:" + compact(target) + ":" + compact(complex);
