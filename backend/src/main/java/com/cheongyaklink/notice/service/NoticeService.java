@@ -8,6 +8,7 @@ import com.cheongyaklink.notice.dto.NoticeListResponse;
 import com.cheongyaklink.notice.dto.NoticeResponse;
 import com.cheongyaklink.notice.dto.SupplyTrackResponse;
 import com.cheongyaklink.notice.enums.ApplicationStatus;
+import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
 import java.time.Instant;
@@ -37,7 +38,9 @@ public class NoticeService {
 		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		Page<Notice> noticePage = noticeRepository.findNoticePage(
 				request.housingProgram(), request.openOnly(), now, PageRequest.of(request.page(), request.size()));
-		List<Long> noticeIds = noticePage.getContent().stream().map(Notice::getId).toList();
+		List<Long> noticeIds = noticePage.getContent().stream()
+				.filter(notice -> notice.getStatus() == NoticeStatus.PUBLISHED)
+				.map(Notice::getId).toList();
 		Map<Long, List<SupplyTrackResponse>> tracksByNoticeId = new HashMap<>();
 		if (!noticeIds.isEmpty()) {
 			for (SupplyTrack track : supplyTrackRepository.findByNotice_IdInOrderByIdAsc(noticeIds)) {
@@ -57,6 +60,9 @@ public class NoticeService {
 	}
 
 	private NoticeApplicationScheduleResponse toApplicationSchedule(Notice notice, Instant now) {
+		if (notice.getStatus() != NoticeStatus.PUBLISHED) {
+			return null;
+		}
 		Instant opensAt = notice.getApplicationOpensAt();
 		Instant closesAt = notice.getApplicationClosesAt();
 		ApplicationStatus status = ApplicationStatus.fromSchedule(opensAt, closesAt, now);

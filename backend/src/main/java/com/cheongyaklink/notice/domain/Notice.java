@@ -27,8 +27,9 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Getter
 @NoArgsConstructor
-@Table(name = "notices", uniqueConstraints = @UniqueConstraint(
-		name = "uk_notices_source_external_notice_id", columnNames = {"source", "external_notice_id"}))
+@Table(name = "notices", uniqueConstraints = {
+		@UniqueConstraint(name = "uk_notices_source_external_notice_id", columnNames = {"source", "external_notice_id"}),
+		@UniqueConstraint(name = "uk_notices_supersedes_notice_id", columnNames = "supersedes_notice_id")})
 public class Notice {
 
 	@Id
@@ -69,6 +70,12 @@ public class Notice {
 	@JoinColumn(name = "supersedes_notice_id", foreignKey = @ForeignKey(name = "fk_notices_supersedes_notice"))
 	private Notice supersedesNotice;
 
+	@Column(name = "status_evidence_url", length = 2048)
+	private String statusEvidenceUrl;
+
+	@Column(name = "status_confirmed_at")
+	private Instant statusConfirmedAt;
+
 	@Column(name = "last_synced_at", nullable = false)
 	private Instant lastSyncedAt;
 
@@ -107,6 +114,21 @@ public class Notice {
 
 	public void markSynced(Instant synchronizedAt) {
 		lastSyncedAt = synchronizedAt;
+	}
+
+	public void cancel(String evidenceUrl, Instant confirmedAt) {
+		confirmStatus(NoticeStatus.CANCELLED, evidenceUrl, confirmedAt);
+	}
+
+	public void replaceWith(Notice replacement, String evidenceUrl, Instant confirmedAt) {
+		confirmStatus(NoticeStatus.SUPERSEDED, evidenceUrl, confirmedAt);
+		replacement.supersedesNotice = this;
+	}
+
+	private void confirmStatus(NoticeStatus confirmedStatus, String evidenceUrl, Instant confirmedAt) {
+		status = confirmedStatus;
+		statusEvidenceUrl = evidenceUrl;
+		statusConfirmedAt = confirmedAt;
 	}
 
 	public void updateApplicationSchedule(Instant opensAt, Instant closesAt) {

@@ -3,6 +3,7 @@ package com.cheongyaklink.notice;
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
+import com.cheongyaklink.notice.service.LhNoticeStatusService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,6 +42,9 @@ class NoticeListTests {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private LhNoticeStatusService noticeStatus;
 
 	@Test
 	void paginatesOpenNoticesAndKeepsAllTheirTracks() throws Exception {
@@ -119,6 +124,39 @@ class NoticeListTests {
 				.andExpect(jsonPath("$.totalElements").value(0));
 	}
 
+	@Test
+	void hidesOldApplicationInformationAfterStatusTransitions() throws Exception {
+		Instant now = Instant.now();
+		Instant opensAt = now.minus(1, ChronoUnit.DAYS);
+		Instant closesAt = now.plus(1, ChronoUnit.DAYS);
+		Notice cancelled = saveLhNotice("cancelled", now);
+		cancelled.updateApplicationSchedule(opensAt, closesAt);
+		Notice original = saveLhNotice("original", now);
+		saveTrack(original, "open", opensAt, closesAt);
+		Notice replacement = saveLhNotice("replacement", now);
+		saveTrack(replacement, "open", opensAt, closesAt);
+		jdbc.update("update supply_tracks set application_url = ?, application_url_type = 'DIRECT' where notice_id in (?, ?)",
+				"https://apply.lh.or.kr/application", original.getId(), replacement.getId());
+
+		noticeStatus.cancel("cancelled", "https://apply.lh.or.kr/cancellation");
+		noticeStatus.replace("original", "replacement", "https://apply.lh.or.kr/correction");
+
+		mvc.perform(get("/api/notices").param("openOnly", "true"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[*].title", containsInAnyOrder("replacement")))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationUrl").value("https://apply.lh.or.kr/application"));
+
+		mvc.perform(get("/api/notices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(3))
+				.andExpect(jsonPath("$.items[1].status").value("SUPERSEDED"))
+				.andExpect(jsonPath("$.items[1].officialNoticeUrl").value(OFFICIAL_URL))
+				.andExpect(jsonPath("$.items[1].supplyTracks").isEmpty())
+				.andExpect(jsonPath("$.items[2].status").value("CANCELLED"))
+				.andExpect(jsonPath("$.items[2].officialNoticeUrl").value(OFFICIAL_URL))
+				.andExpect(jsonPath("$.items[2].applicationSchedule").value(nullValue()));
+	}
+
 	@ParameterizedTest
 	@CsvSource({"page,-1", "page,2147483647", "size,0", "size,101", "size,invalid", "openOnly,invalid"})
 	void rejectsInvalidQueryParameters(String parameter, String value) throws Exception {
@@ -129,6 +167,11 @@ class NoticeListTests {
 			Instant now) {
 		return notices.save(new Notice("TEST", title, Map.of(), "LH", housingProgram, title, publishedOn,
 				OFFICIAL_URL, status, now));
+	}
+
+	private Notice saveLhNotice(String title, Instant now) {
+		return notices.save(new Notice("LH", title, Map.of(), "LH", YOUTH_RENTAL, title, PUBLISHED_ON,
+				OFFICIAL_URL, NoticeStatus.PUBLISHED, now));
 	}
 
 	private void saveTrack(Notice notice, String trackName, Instant opensAt, Instant closesAt) {

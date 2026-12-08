@@ -7,7 +7,6 @@ import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.HousingProgram;
 import com.cheongyaklink.notice.enums.NoticeStatus;
-import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,7 +17,6 @@ import java.time.format.ResolverStyle;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -60,7 +58,7 @@ public class LhNoticeCollector {
 		String officialUrl = clean(item.officialNoticeUrl());
 		LocalDate publishedOn = parseDate(item.publishedOn());
 		if (program == null || id.isEmpty() || title.isEmpty() || publishedOn == null
-				|| !isLhUrl(officialUrl) || !PUBLISHED_STATES.contains(compact(item.status()))) {
+				|| !LhNoticeUrl.isOfficial(officialUrl) || !PUBLISHED_STATES.contains(compact(item.status()))) {
 			return null;
 		}
 		return new Notice("LH", id, item.detailCodes(), "한국토지주택공사", program.name(), title, publishedOn,
@@ -165,20 +163,6 @@ public class LhNoticeCollector {
 			return LocalDate.parse(date, format);
 		} catch (DateTimeParseException exception) {
 			return null;
-		}
-	}
-
-	private boolean isLhUrl(String value) {
-		try {
-			URI uri = URI.create(value);
-			if (uri.getHost() == null || uri.getUserInfo() != null) {
-				return false;
-			}
-			String host = uri.getHost().toLowerCase(Locale.ROOT);
-			return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-					&& (host.equals("lh.or.kr") || host.endsWith(".lh.or.kr"));
-		} catch (IllegalArgumentException exception) {
-			return false;
 		}
 	}
 
