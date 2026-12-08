@@ -57,7 +57,8 @@ public class LhNoticeCollector {
 		String title = clean(item.title());
 		String officialUrl = clean(item.officialNoticeUrl());
 		LocalDate publishedOn = parseDate(item.publishedOn());
-		if (program == null || id.isEmpty() || title.isEmpty() || publishedOn == null
+		// LH can list a withdrawal bulletin as closed. It is evidence about the original notice.
+		if (program == null || id.isEmpty() || title.isEmpty() || compact(title).startsWith("[취소공고]") || publishedOn == null
 				|| !LhNoticeUrl.isOfficial(officialUrl) || !PUBLISHED_STATES.contains(compact(item.status()))) {
 			return null;
 		}
