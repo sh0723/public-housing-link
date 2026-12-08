@@ -98,6 +98,24 @@ class LhNoticeCollectorTests {
 	}
 
 	@Test
+	void keepsAnUnnamedHappyHousingScheduleAsTheCommonPeriod() {
+		expectList("06", "2015122300020605", "10", "063", "03", "행복주택", "[정정공고]서울번동3 행복주택 예비입주자 모집");
+		expectDetail("2015122300020605", "063", "03", """
+				{"SBD_LGO_NM":"","ACP_DTTM":"2026.08.31 10:00 ~ 2026.09.02 17:00",
+				 "SBSC_ACP_ST_DT":"2026.08.31","SBSC_ACP_CLSG_DT":"2026.09.02"}
+				""");
+
+		Notice notice = collector.fetchPage("06", 1, 10, FROM, TO).notices().getFirst();
+
+		assertThat(notice.getHousingProgram()).isEqualTo(HousingProgram.HAPPY_HOUSING.name());
+		var schedules = collector.fetchSchedules(notice);
+		assertThat(schedules.supplyTracks()).isEmpty();
+		assertThat(schedules.commonPeriod().opensAt()).isEqualTo(Instant.parse("2026-08-31T01:00:00Z"));
+		assertThat(schedules.commonPeriod().closesAt()).isEqualTo(Instant.parse("2026-09-02T08:00:00Z"));
+		server.verify();
+	}
+
+	@Test
 	void leavesTheCommonPeriodUnknownWhenUnnamedSchedulesDisagree() {
 		expectList("13", "2015122300020821", "26", "131", "03", "매입임대", "청년매입임대주택 예비입주자 모집");
 		expectDetail("2015122300020821", "131", "03", """
