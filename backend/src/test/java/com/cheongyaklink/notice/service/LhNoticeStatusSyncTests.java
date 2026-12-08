@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,9 +64,10 @@ class LhNoticeStatusSyncTests {
 		LhNoticeDetailResponse detail = new LhNoticeDetailResponse(
 				List.of(new Schedule("일반공급", null, period, null, null, "현장접수")));
 		Item cancelled = listed(CANCELLED_ID, "청주지북A4 행복주택 입주자 추가모집", today);
+		Item cancellation = listed(CANCELLATION_ID, "[취소공고]청주지북A4 행복주택 입주자 추가모집", today);
 		Item original = listed(ORIGINAL_ID, "의령동동 행복주택 예비입주자 모집", today);
 		Item replacement = listed(REPLACEMENT_ID, "[정정공고] 의령동동 행복주택 예비입주자 모집", today);
-		LhNoticeListResponse all = new LhNoticeListResponse(List.of(cancelled, original, replacement), 3);
+		LhNoticeListResponse all = new LhNoticeListResponse(List.of(cancelled, cancellation, original, replacement), 4);
 		LhNoticeListResponse empty = new LhNoticeListResponse(List.of(), 0);
 		when(client.fetchPage("05", 1, 50, today, today)).thenReturn(empty);
 		when(client.fetchPage("13", 1, 50, today, today)).thenReturn(empty);
@@ -96,6 +98,7 @@ class LhNoticeStatusSyncTests {
 		assertThat(notices.findBySourceAndExternalNoticeId("LH", CANCELLATION_ID)).isEmpty();
 		verify(client, times(1)).fetchDetail(eq(CANCELLED_ID), anyMap());
 		verify(client, times(1)).fetchDetail(eq(ORIGINAL_ID), anyMap());
+		verify(client, never()).fetchDetail(eq(CANCELLATION_ID), anyMap());
 	}
 
 	private void assertConfirmedStatuses(Notice cancellation, Notice original) {
@@ -125,7 +128,7 @@ class LhNoticeStatusSyncTests {
 
 	private Item listed(String panId, String title, LocalDate date) {
 		return new Item(panId, "06", "10", "행복주택", "063", "03", title,
-				DateTimeFormatter.BASIC_ISO_DATE.format(date), url(panId), "접수마감", 3);
+				DateTimeFormatter.BASIC_ISO_DATE.format(date), url(panId), "접수마감", 4);
 	}
 
 	private static String url(String panId) {
