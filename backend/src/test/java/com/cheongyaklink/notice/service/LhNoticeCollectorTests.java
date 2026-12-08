@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -125,6 +127,46 @@ class LhNoticeCollectorTests {
 		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
 
 		assertThat(collector.fetchSchedules(notice).commonPeriod()).isEqualTo(LhNoticeCollector.ApplicationPeriod.UNKNOWN);
+		server.verify();
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"06, 07, 062, 국민임대, 하남풍산3단지 국민임대 예비입주자 모집, NATIONAL_RENTAL",
+			"06, 08, 061, 공공임대, 동해천곡5단지 50년 공공임대 예비입주자 모집, PUBLIC_RENTAL",
+			"06, 52, 065, 6년 공공임대주택, 군포대야미 A-1블록 6년 분양전환공공임대주택 입주자모집공고, PUBLIC_RENTAL",
+			"06, 09, 062, 영구임대, 구미황상3 영구임대주택 예비입주자 모집, PERMANENT_RENTAL",
+			"06, 48, 062, 통합공공임대, 고흥도양 통합공공임대 최초 입주자모집, INTEGRATED_PUBLIC_RENTAL",
+			"13, 26, 130, 매입임대, [청년신혼부부매입임대리츠]_강원지역 입주자 모집, YOUTH_NEWLYWED_PURCHASE_RENTAL",
+			"13, 26, 132, 매입임대, 신혼·신생아 매입임대Ⅰ 예비입주자 모집공고, NEWLYWED_PURCHASE_RENTAL",
+			"13, 36, 133, 집주인임대, 집주인 임대주택 예비입주자 모집공고, LANDLORD_RENTAL",
+			"13, 26, 134, 매입임대, 기숙사형 청년주택 예비입주자 모집 공고, DORMITORY_YOUTH_HOUSING",
+			"13, 26, 135, 매입임대, 일반 매입임대주택 예비입주자 모집공고, GENERAL_PURCHASE_RENTAL",
+			"13, 26, 136, 매입임대, 기존주택 등 매입임대주택 예비입주자 모집 공고, GENERAL_PURCHASE_RENTAL",
+			"13, 26, 141, 매입임대, 다자녀 매입임대주택 예비입주자 모집, MULTI_CHILD_PURCHASE_RENTAL",
+			"13, 26, 142, 매입임대, 고령자 매입임대주택 예비입주자 모집공고, SENIOR_PURCHASE_RENTAL",
+			"13, 26, 144, 매입임대, 든든전세주택 입주자 모집공고, DEUNDEUN_JEONSE"
+	})
+	void mapsLhRentalTypesToHousingPrograms(String category, String type, String supplyCode, String typeName,
+			String title, HousingProgram program) {
+		expectList(category, "2015122300021161", type, supplyCode, "03", typeName, title);
+
+		Notice notice = collector.fetchPage(category, 1, 10, FROM, TO).notices().getFirst();
+
+		assertThat(notice.getHousingProgram()).isEqualTo(program.name());
+		server.verify();
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"06, 40, 064, 가정어린이집, 성남신촌 A1블록 가정어린이집 운영예정자 모집공고",
+			"05, 05, 051, 분양주택, 포항권 미분양매입 잔여세대 선착순 일반매각 공고"
+	})
+	void skipsNoticesThatAreNotPublicHousingRecruitments(String category, String type, String supplyCode,
+			String typeName, String title) {
+		expectList(category, "2015122300021169", type, supplyCode, "03", typeName, title);
+
+		assertThat(collector.fetchPage(category, 1, 10, FROM, TO).notices()).isEmpty();
 		server.verify();
 	}
 
