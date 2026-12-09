@@ -21,6 +21,8 @@ export type ApplicationStatus = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'NEEDS_CONFIRMA
 export type ApplicationSchedule = {
   opensAt: string | null
   closesAt: string | null
+  opensOn?: string | null
+  closesOn?: string | null
   applicationStatus: ApplicationStatus
 }
 

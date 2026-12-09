@@ -70,6 +70,27 @@ test('a published notice keeps its source, schedules and official application li
   assert.match(html, /공식 신청 페이지/)
 })
 
+test('date-only common and track schedules show dates and an unconfirmed time', () => {
+  const dateOnly = {
+    opensAt: null,
+    closesAt: null,
+    opensOn: '2026-12-14',
+    closesOn: '2026-12-16',
+    applicationStatus: 'NEEDS_CONFIRMATION',
+  }
+  const notice = {
+    ...publishedNotice,
+    applicationSchedule: dateOnly,
+    supplyTracks: [{ ...publishedNotice.supplyTracks[0], ...dateOnly, opensOn: dateOnly.closesOn }],
+  }
+  const html = renderToStaticMarkup(createElement(NoticeCard, { notice }))
+
+  assert.equal(html.match(/접수 시각 확인 필요/g)?.length, 2)
+  assert.equal(html.match(/dateTime="2026-12-14"/gi)?.length, 1)
+  assert.equal(html.match(/dateTime="2026-12-16"/gi)?.length, 2)
+  assert.doesNotMatch(html, /접수 중|접수 일정은 공고 원문에서 확인/)
+})
+
 test('the open-only filter is sent to the list API', async (t) => {
   const page = { items: [publishedNotice], page: 0, totalElements: 1, totalPages: 1 }
   const request = t.mock.method(globalThis, 'fetch', async () => Response.json(page))
