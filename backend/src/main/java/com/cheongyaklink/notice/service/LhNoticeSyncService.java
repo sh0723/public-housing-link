@@ -59,7 +59,8 @@ public class LhNoticeSyncService {
 		log.info("Collecting LH notices for publication dates {} to {}", publicationStart, publicationEnd);
 		Map<String, RefreshTarget> targets = new LinkedHashMap<>();
 		Instant cutoff = Instant.now().minus(refreshGracePeriod);
-		for (Notice notice : noticeRepository.findSyncCandidates(SOURCE, cutoff, publicationStart, publicationEnd)) {
+		LocalDate cutoffOn = cutoff.atZone(SEOUL).toLocalDate();
+		for (Notice notice : noticeRepository.findSyncCandidates(SOURCE, cutoff, cutoffOn, publicationStart, publicationEnd)) {
 			targets.put(notice.getExternalNoticeId(), new RefreshTarget(notice, false));
 		}
 

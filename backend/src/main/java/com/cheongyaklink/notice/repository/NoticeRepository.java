@@ -25,13 +25,20 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			  and notice.status = com.cheongyaklink.notice.enums.NoticeStatus.PUBLISHED
 			  and (exists (
 			    select track.id from SupplyTrack track
-			    where track.notice = notice and track.opensAt < track.closesAt and track.closesAt >= :cutoff
-			  ) or (not exists (
+			    where track.notice = notice and (
+			      (track.opensAt < track.closesAt and track.closesAt >= :cutoff)
+			      or (track.opensOn <= track.closesOn and track.closesOn >= :cutoffOn)
+			    )
+			  ) or (notice.applicationOpensOn <= notice.applicationClosesOn and notice.applicationClosesOn >= :cutoffOn)
+			  or (not exists (
 			    select track.id from SupplyTrack track
 			    where track.notice = notice and track.opensAt < track.closesAt
 			  ) and (
 			    (notice.applicationOpensAt < notice.applicationClosesAt and notice.applicationClosesAt >= :cutoff)
-			    or (notice.publishedOn between :from and :to and (
+			    or (notice.publishedOn between :from and :to and notice.applicationClosesOn is null and not exists (
+			      select track.id from SupplyTrack track
+			      where track.notice = notice and track.opensOn <= track.closesOn
+			    ) and (
 			      notice.applicationOpensAt is null or notice.applicationClosesAt is null
 			      or notice.applicationOpensAt >= notice.applicationClosesAt
 			    ))
@@ -39,7 +46,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			order by notice.id
 			""")
 	List<Notice> findSyncCandidates(@Param("source") String source, @Param("cutoff") Instant cutoff,
-			@Param("from") LocalDate from, @Param("to") LocalDate to);
+			@Param("cutoffOn") LocalDate cutoffOn, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Notice> findForUpdateBySourceAndExternalNoticeId(String source, String externalNoticeId);
