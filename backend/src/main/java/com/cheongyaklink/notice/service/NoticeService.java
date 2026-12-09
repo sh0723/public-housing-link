@@ -11,6 +11,7 @@ import com.cheongyaklink.notice.enums.ApplicationStatus;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
+import com.cheongyaklink.notice.schedule.ApplicationDates;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -65,15 +66,17 @@ public class NoticeService {
 		}
 		Instant opensAt = notice.getApplicationOpensAt();
 		Instant closesAt = notice.getApplicationClosesAt();
+		ApplicationDates dates = new ApplicationDates(notice.getApplicationOpensOn(), notice.getApplicationClosesOn());
 		ApplicationStatus status = ApplicationStatus.fromSchedule(opensAt, closesAt, now);
-		if (status == ApplicationStatus.NEEDS_CONFIRMATION) {
+		if (status == ApplicationStatus.NEEDS_CONFIRMATION && !dates.isKnown()) {
 			return null;
 		}
-		return new NoticeApplicationScheduleResponse(opensAt, closesAt, status);
+		return new NoticeApplicationScheduleResponse(opensAt, closesAt, dates.opensOn(), dates.closesOn(), status);
 	}
 
 	private SupplyTrackResponse toSupplyTrackResponse(SupplyTrack track, Instant now) {
 		return new SupplyTrackResponse(track.getId(), track.getTrackName(), track.getOpensAt(), track.getClosesAt(),
+				track.getOpensOn(), track.getClosesOn(),
 				ApplicationStatus.fromSchedule(track.getOpensAt(), track.getClosesAt(), now), track.getApplicationMethod(),
 				track.getApplicationUrl(), track.getApplicationUrlType(), track.hasEligibilityRules());
 	}
