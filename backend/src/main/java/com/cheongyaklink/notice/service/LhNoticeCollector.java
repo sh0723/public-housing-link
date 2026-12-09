@@ -127,7 +127,8 @@ public class LhNoticeCollector {
 			}
 			ApplicationPeriod period = parsePeriod(schedule);
 			SupplyTrack track = new SupplyTrack(notice, key, name, period.opensAt(), period.closesAt(),
-					applicationMethod(schedule.applicationMethod()), period.opensAt() == null ? null : "LH_DETAIL_API");
+					applicationMethod(schedule.applicationMethod()), period.equals(ApplicationPeriod.UNKNOWN) ? null : "LH_DETAIL_API");
+			track.updateApplicationDates(period.opensOn(), period.closesOn());
 			SupplyTrack previous = tracks.putIfAbsent(key, track);
 			if (previous != null && !sameSchedule(previous, track)) {
 				ambiguousKeys.add(key);
@@ -175,6 +176,8 @@ public class LhNoticeCollector {
 	private boolean sameSchedule(SupplyTrack previous, SupplyTrack current) {
 		return Objects.equals(previous.getOpensAt(), current.getOpensAt())
 				&& Objects.equals(previous.getClosesAt(), current.getClosesAt())
+				&& Objects.equals(previous.getOpensOn(), current.getOpensOn())
+				&& Objects.equals(previous.getClosesOn(), current.getClosesOn())
 				&& Objects.equals(previous.getApplicationMethod(), current.getApplicationMethod());
 	}
 

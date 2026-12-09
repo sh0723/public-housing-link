@@ -4,6 +4,7 @@ import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
+import com.cheongyaklink.notice.repository.SupplyTrackRepository;
 import com.cheongyaklink.notice.service.LhNoticeCollector.ApplicationPeriod;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedNotice;
 import com.cheongyaklink.notice.service.LhNoticeCollector.CollectedSchedules;
@@ -32,6 +33,8 @@ class NoticeSaveServiceTests {
 	private NoticeSaveService saveService;
 	@Autowired
 	private NoticeRepository noticeRepository;
+	@Autowired
+	private SupplyTrackRepository supplyTrackRepository;
 	@Autowired
 	private JdbcTemplate jdbc;
 
@@ -85,6 +88,41 @@ class NoticeSaveServiceTests {
 		Notice stored = noticeRepository.findBySourceAndExternalNoticeId("LH", "common-period").orElseThrow();
 		assertThat(stored.getApplicationOpensAt()).isEqualTo(OPENS_AT);
 		assertThat(stored.getApplicationClosesAt()).isEqualTo(extendedClose);
+	}
+
+	@Test
+	void mergesDateOnlySchedulesWithoutUsingStaleTimes() {
+		String id = "date-only-period";
+		Notice snapshot = notice(id, "Date-only period", SYNCED_AT);
+		LocalDate start = LocalDate.of(2026, 12, 7);
+		LocalDate end = start.plusDays(1);
+		CollectedSchedules dates = dateOnlySchedules(snapshot, start, end);
+		saveService.save(new CollectedNotice(snapshot, dates));
+		assertThat(noticeRepository.findById(snapshot.getId()).orElseThrow().getApplicationClosesOn()).isEqualTo(end);
+		assertThat(supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(snapshot.getId())).getFirst().getClosesOn())
+				.isEqualTo(end);
+
+		SupplyTrack timed = new SupplyTrack(snapshot, "general", "일반공급", OPENS_AT, CLOSES_AT, "ONLINE", "LH_DETAIL_API");
+		saveService.refreshSchedules(snapshot, new CollectedSchedules(List.of(timed), new ApplicationPeriod(OPENS_AT, CLOSES_AT)),
+				SYNCED_AT.plusSeconds(60));
+		saveService.refreshSchedules(snapshot, dates, SYNCED_AT.plusSeconds(120));
+		assertThat(noticeRepository.findById(snapshot.getId()).orElseThrow().getApplicationClosesAt()).isEqualTo(CLOSES_AT);
+		assertThat(closeTime(trackId(snapshot.getId()))).isEqualTo(CLOSES_AT);
+
+		LocalDate newEnd = end.plusDays(1);
+		saveService.refreshSchedules(snapshot, dateOnlySchedules(snapshot, start, newEnd), SYNCED_AT.plusSeconds(180));
+		Notice updated = noticeRepository.findById(snapshot.getId()).orElseThrow();
+		SupplyTrack updatedTrack = supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(snapshot.getId())).getFirst();
+		assertThat(updated.getApplicationClosesOn()).isEqualTo(newEnd);
+		assertThat(updated.getApplicationClosesAt()).isNull();
+		assertThat(updatedTrack.getClosesOn()).isEqualTo(newEnd);
+		assertThat(updatedTrack.getClosesAt()).isNull();
+	}
+
+	private CollectedSchedules dateOnlySchedules(Notice notice, LocalDate start, LocalDate end) {
+		SupplyTrack track = new SupplyTrack(notice, "general", "일반공급");
+		track.updateApplicationDates(start, end);
+		return new CollectedSchedules(List.of(track), new ApplicationPeriod(null, null, start, end));
 	}
 
 	private long noticeId(String externalId) {
