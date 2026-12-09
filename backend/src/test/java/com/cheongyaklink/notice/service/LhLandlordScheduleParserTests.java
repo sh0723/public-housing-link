@@ -49,6 +49,6 @@ class LhLandlordScheduleParserTests {
 	private List<SupplyTrack> parse(String instructions) {
 		return LhLandlordScheduleParser.collect(new Notice(), new LhNoticeDetailResponse(List.of(SCHEDULE),
 				List.of(new ReceptionOffice("2026.12.16", "2026.12.17", instructions)),
-				List.of(new NoticeNotes(CAUTION))));
+				List.of(new NoticeNotes(CAUTION)))).orElseGet(List::of);
 	}
 }

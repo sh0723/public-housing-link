@@ -1,6 +1,7 @@
 package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClient;
+import com.cheongyaklink.client.dto.LhNoticeDetailResponse;
 import com.cheongyaklink.client.dto.LhNoticeDetailResponse.Schedule;
 import com.cheongyaklink.client.dto.LhNoticeListResponse;
 import com.cheongyaklink.notice.domain.Notice;
@@ -47,8 +48,13 @@ public class LhNoticeCollector {
 	}
 
 	public CollectedSchedules fetchSchedules(Notice notice) {
-		List<Schedule> schedules = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys()).schedules();
-		return toSchedules(notice, schedules);
+		LhNoticeDetailResponse detail = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys());
+		if (HousingProgram.LANDLORD_RENTAL.name().equals(notice.getHousingProgram())) {
+			return LhLandlordScheduleParser.collect(notice, detail)
+					.map(tracks -> new CollectedSchedules(tracks, ApplicationPeriod.UNKNOWN, true))
+					.orElseGet(() -> toSchedules(notice, detail.schedules()));
+		}
+		return toSchedules(notice, detail.schedules());
 	}
 
 	private Notice toNotice(LhNoticeListResponse.Item item, Instant fetchedAt) {
@@ -216,7 +222,12 @@ public class LhNoticeCollector {
 	public record CollectedNotice(Notice notice, CollectedSchedules schedules) {
 	}
 
-	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
+	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod,
+			boolean separatesSupplyPeriods) {
+
+		public CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
+			this(supplyTracks, commonPeriod, false);
+		}
 	}
 
 	record ApplicationPeriod(Instant opensAt, Instant closesAt, LocalDate opensOn, LocalDate closesOn) {

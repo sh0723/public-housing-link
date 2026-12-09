@@ -59,11 +59,14 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 			    and (exists (
 			      select track.id from SupplyTrack track
 			      where track.notice = notice and track.opensAt <= :now and track.closesAt > :now
+			        and (track.applicationAvailability is null
+			          or track.applicationAvailability = com.cheongyaklink.notice.enums.ApplicationAvailability.STANDARD)
 			    ) or (
 			      notice.applicationOpensAt <= :now and notice.applicationClosesAt > :now
 			      and not exists (
 			        select track.id from SupplyTrack track
-			        where track.notice = notice and track.opensAt < track.closesAt
+			        where track.notice = notice and (track.opensAt < track.closesAt
+			          or track.applicationAvailability = com.cheongyaklink.notice.enums.ApplicationAvailability.CONDITIONAL)
 			      )
 			    ))
 			  ))

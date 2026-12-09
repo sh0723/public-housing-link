@@ -117,6 +117,13 @@ public class SupplyTrack {
 		applicationAvailability = ApplicationAvailability.CONDITIONAL;
 	}
 
+	public void clearApplicationSchedule() {
+		opensAt = null;
+		closesAt = null;
+		opensOn = null;
+		closesOn = null;
+	}
+
 	public void refreshFrom(SupplyTrack snapshot) {
 		trackName = snapshot.trackName;
 		boolean hasTimes = snapshot.opensAt != null && snapshot.closesAt != null

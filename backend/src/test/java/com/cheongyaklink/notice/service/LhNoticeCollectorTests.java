@@ -37,6 +37,31 @@ class LhNoticeCollectorTests {
 	}
 
 	@Test
+	void readsReceptionOfficeAndCautionsForLandlordRental() {
+		String panId = "2015122300991166";
+		expectList("13", panId, "36", "133", "03", "집주인 임대", "집주인 임대 모집공고");
+		server.expect(request -> assertThat(request.getURI().getRawQuery()).contains("SPL_INF_TP_CD=133"))
+				.andRespond(withSuccess("""
+						[{"dsSch":[{"PAN_ID":"%s"}]},{"resHeader":[{"SS_CODE":"Y"}],
+						"dsSplScdl":[{"ACP_DTTM":"2026.12.21 10:00 ~ 2026.12.22 16:10",
+						             "SBSC_ACP_ST_DT":"2026.12.16","SBSC_ACP_CLSG_DT":"2026.12.22"}],
+						"dsCtrtPlc":[{"TSK_ST_DTTM":"2026.12.16","TSK_ED_DTTM":"2026.12.17",
+						             "SIL_OFC_GUD_FCTS":"[우선공급] 현장접수 12.16~17 [일반공급] 온라인 12.21~22"}],
+						"dsEtcInfo":[{"CAU_FCTS":"우선공급 접수 결과에 따라 일반모집 접수는 받지 아니합니다."}]}]
+						""".formatted(panId), MediaType.APPLICATION_JSON));
+
+		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
+		var schedules = collector.fetchSchedules(notice);
+
+		assertThat(schedules.separatesSupplyPeriods()).isTrue();
+		assertThat(schedules.commonPeriod()).isEqualTo(LhNoticeCollector.ApplicationPeriod.UNKNOWN);
+		assertThat(schedules.supplyTracks()).extracting(SupplyTrack::getTrackName)
+				.containsExactly("우선공급", "일반공급");
+		assertThat(schedules.supplyTracks().getLast().getApplicationAvailability().name()).isEqualTo("CONDITIONAL");
+		server.verify();
+	}
+
+	@Test
 	void preservesPublicSaleIdAndMapsConfirmedSchedulesToUtc() {
 		expectList("05", "0000061217", "05", "050", "02", "분양주택", "공공분양주택 예비입주자 모집");
 		expectDetail("0000061217", "050", "02", """

@@ -10,12 +10,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class LhLandlordScheduleParser {
 
-	static final String SCHEDULE_SOURCE = "LH_DETAIL_API_RECEPTION_GUIDE";
+	private static final String SCHEDULE_SOURCE = "LH_DETAIL_API_RECEPTION_GUIDE";
 	private static final String PRIORITY = "우선공급";
 	private static final String GENERAL = "일반공급";
 	private static final Pattern SECTION = Pattern.compile("\\[([^\\[\\]]+)\\]([^\\[]*)");
@@ -25,14 +26,22 @@ final class LhLandlordScheduleParser {
 	private LhLandlordScheduleParser() {
 	}
 
-	static List<SupplyTrack> collect(Notice notice, LhNoticeDetailResponse detail) {
+	static boolean isFromReceptionGuide(SupplyTrack track) {
+		return SCHEDULE_SOURCE.equals(track.getScheduleSource());
+	}
+
+	static Optional<List<SupplyTrack>> collect(Notice notice, LhNoticeDetailResponse detail) {
 		List<Schedule> schedules = detail.schedules().stream().distinct().toList();
 		if (schedules.size() != 1) {
-			return List.of();
+			return Optional.empty();
 		}
 		Schedule schedule = schedules.getFirst();
 		if (!compact(schedule.trackName()).isEmpty() || !compact(schedule.complexName()).isEmpty()) {
-			return List.of();
+			return Optional.empty();
+		}
+		if (detail.receptionOffices().stream().noneMatch(office ->
+				!sections(office, PRIORITY).isEmpty() || !sections(office, GENERAL).isEmpty())) {
+			return Optional.empty();
 		}
 
 		List<SupplyTrack> tracks = new ArrayList<>();
@@ -60,7 +69,7 @@ final class LhLandlordScheduleParser {
 				tracks.add(general);
 			}
 		}
-		return tracks;
+		return Optional.of(List.copyOf(tracks));
 	}
 
 	private static DateRange priorityPeriod(ReceptionOffice office) {
