@@ -1,6 +1,7 @@
 package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.client.LhNoticeClient;
+import com.cheongyaklink.client.dto.LhNoticeDetailResponse;
 import com.cheongyaklink.client.dto.LhNoticeDetailResponse.Schedule;
 import com.cheongyaklink.client.dto.LhNoticeListResponse;
 import com.cheongyaklink.notice.domain.Notice;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class LhNoticeCollector {
 
-	private static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
+	static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
 	private static final DateTimeFormatter LH_DATE = DateTimeFormatter.ofPattern("uuuu.MM.dd")
 			.withResolverStyle(ResolverStyle.STRICT);
 	private static final DateTimeFormatter LH_DATE_TIME = DateTimeFormatter.ofPattern("uuuu.MM.dd H:mm[:ss]")
@@ -47,8 +48,13 @@ public class LhNoticeCollector {
 	}
 
 	public CollectedSchedules fetchSchedules(Notice notice) {
-		List<Schedule> schedules = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys()).schedules();
-		return toSchedules(notice, schedules);
+		LhNoticeDetailResponse detail = client.fetchDetail(notice.getExternalNoticeId(), notice.getSourceDetailKeys());
+		if (HousingProgram.LANDLORD_RENTAL.name().equals(notice.getHousingProgram())) {
+			return LhLandlordScheduleParser.collect(notice, detail)
+					.map(tracks -> new CollectedSchedules(tracks, ApplicationPeriod.UNKNOWN, true))
+					.orElseGet(() -> toSchedules(notice, detail.schedules()));
+		}
+		return toSchedules(notice, detail.schedules());
 	}
 
 	private Notice toNotice(LhNoticeListResponse.Item item, Instant fetchedAt) {
@@ -149,17 +155,19 @@ public class LhNoticeCollector {
 				return new ApplicationPeriod(null, null, opensOn, closesOn);
 			}
 		}
-		String[] bounds = period.isEmpty()
-				? new String[] {schedule.applicationStart(), schedule.applicationEnd()}
-				: period.split("~", -1);
+		return parseExactPeriod(period, schedule.applicationStart(), schedule.applicationEnd());
+	}
+
+	static ApplicationPeriod parseExactPeriod(String period, String start, String end) {
+		period = clean(period);
+		String[] bounds = period.isEmpty() ? new String[] {start, end} : period.split("~", -1);
 		if (bounds.length != 2) {
 			return ApplicationPeriod.UNKNOWN;
 		}
 		try {
 			LocalDateTime opens = LocalDateTime.parse(clean(bounds[0]), LH_DATE_TIME);
 			LocalDateTime closes = LocalDateTime.parse(clean(bounds[1]), LH_DATE_TIME);
-			if (opens.isBefore(closes) && matchesDate(opens, schedule.applicationStart())
-					&& matchesDate(closes, schedule.applicationEnd())) {
+			if (opens.isBefore(closes) && matchesDate(opens, start) && matchesDate(closes, end)) {
 				return new ApplicationPeriod(opens.atZone(LH_TIME_ZONE).toInstant(), closes.atZone(LH_TIME_ZONE).toInstant());
 			}
 		} catch (DateTimeParseException exception) {
@@ -168,7 +176,7 @@ public class LhNoticeCollector {
 		return ApplicationPeriod.UNKNOWN;
 	}
 
-	private boolean matchesDate(LocalDateTime dateTime, String documentedDate) {
+	private static boolean matchesDate(LocalDateTime dateTime, String documentedDate) {
 		String date = clean(documentedDate);
 		return date.isEmpty() || dateTime.toLocalDate().equals(parseDate(date.split("\\s+", 2)[0]));
 	}
@@ -190,7 +198,7 @@ public class LhNoticeCollector {
 		};
 	}
 
-	private LocalDate parseDate(String value) {
+	static LocalDate parseDate(String value) {
 		String date = clean(value);
 		try {
 			DateTimeFormatter format = date.contains(".") ? LH_DATE : DateTimeFormatter.BASIC_ISO_DATE;
@@ -214,7 +222,12 @@ public class LhNoticeCollector {
 	public record CollectedNotice(Notice notice, CollectedSchedules schedules) {
 	}
 
-	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
+	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod,
+			boolean separatesSupplyPeriods) {
+
+		public CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
+			this(supplyTracks, commonPeriod, false);
+		}
 	}
 
 	record ApplicationPeriod(Instant opensAt, Instant closesAt, LocalDate opensOn, LocalDate closesOn) {

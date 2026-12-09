@@ -2,6 +2,7 @@ package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
+import com.cheongyaklink.notice.enums.ApplicationAvailability;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
@@ -37,6 +38,44 @@ class NoticeSaveServiceTests {
 	private SupplyTrackRepository supplyTrackRepository;
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Test
+	void refreshesSplitTracksInPlaceAndKeepsTheConditionalState() {
+		Notice snapshot = notice("split-period", "Split period", SYNCED_AT);
+		saveService.save(new CollectedNotice(snapshot,
+				new CollectedSchedules(List.of(), new ApplicationPeriod(OPENS_AT, CLOSES_AT))));
+		long existingNoticeId = noticeId("split-period");
+		SupplyTrack priority = new SupplyTrack(snapshot, "LH:우선공급:", "우선공급", null, null, "VISIT",
+				"LH_DETAIL_API_RECEPTION_GUIDE");
+		priority.updateApplicationDates(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 6));
+		SupplyTrack conditional = new SupplyTrack(snapshot, "LH:일반공급:", "일반공급", OPENS_AT, CLOSES_AT, "ONLINE",
+				"LH_DETAIL_API_RECEPTION_GUIDE");
+		conditional.requireApplicationConfirmation();
+		saveService.refreshSchedules(snapshot,
+				new CollectedSchedules(List.of(priority, conditional), ApplicationPeriod.UNKNOWN, true),
+				SYNCED_AT.plusSeconds(60));
+		List<SupplyTrack> initial = supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(existingNoticeId));
+		assertThat(initial).hasSize(2);
+
+		Instant newClose = CLOSES_AT.plusSeconds(3600);
+		SupplyTrack updated = new SupplyTrack(snapshot, "LH:일반공급:", "일반공급", OPENS_AT, newClose, "ONLINE",
+				"LH_DETAIL_API_RECEPTION_GUIDE");
+		saveService.refreshSchedules(snapshot,
+				new CollectedSchedules(List.of(priority, updated), ApplicationPeriod.UNKNOWN, true),
+				SYNCED_AT.plusSeconds(120));
+		List<SupplyTrack> stored = supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(existingNoticeId));
+		assertThat(stored).extracting(SupplyTrack::getId).containsExactlyElementsOf(
+				initial.stream().map(SupplyTrack::getId).toList());
+		assertThat(stored.getLast().getClosesAt()).isEqualTo(newClose);
+		assertThat(stored.getLast().getApplicationAvailability()).isEqualTo(ApplicationAvailability.CONDITIONAL);
+		assertThat(noticeRepository.findById(existingNoticeId).orElseThrow().getApplicationOpensAt()).isNull();
+
+		saveService.refreshSchedules(snapshot,
+				new CollectedSchedules(List.of(priority), ApplicationPeriod.UNKNOWN, true), SYNCED_AT.plusSeconds(180));
+		SupplyTrack unverified = supplyTrackRepository.findById(stored.getLast().getId()).orElseThrow();
+		assertThat(unverified.getOpensAt()).isNull();
+		assertThat(unverified.getApplicationAvailability()).isEqualTo(ApplicationAvailability.CONDITIONAL);
+	}
 
 	@Test
 	void updatesTheSameNoticeAndTrackWithoutClearingConfirmedFields() {

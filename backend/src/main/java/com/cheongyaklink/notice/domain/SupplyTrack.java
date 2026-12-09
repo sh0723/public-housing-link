@@ -1,8 +1,11 @@
 package com.cheongyaklink.notice.domain;
 
+import com.cheongyaklink.notice.enums.ApplicationAvailability;
 import com.cheongyaklink.notice.schedule.ApplicationDates;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -70,6 +73,10 @@ public class SupplyTrack {
 	@Column(name = "application_method", length = 32)
 	private String applicationMethod;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "application_availability", length = 32)
+	private ApplicationAvailability applicationAvailability;
+
 	@Column(name = "application_url", length = 2048)
 	private String applicationUrl;
 
@@ -102,6 +109,21 @@ public class SupplyTrack {
 		return eligibilityRules != null && !eligibilityRules.isEmpty();
 	}
 
+	public ApplicationAvailability getApplicationAvailability() {
+		return applicationAvailability == null ? ApplicationAvailability.STANDARD : applicationAvailability;
+	}
+
+	public void requireApplicationConfirmation() {
+		applicationAvailability = ApplicationAvailability.CONDITIONAL;
+	}
+
+	public void clearApplicationSchedule() {
+		opensAt = null;
+		closesAt = null;
+		opensOn = null;
+		closesOn = null;
+	}
+
 	public void refreshFrom(SupplyTrack snapshot) {
 		trackName = snapshot.trackName;
 		boolean hasTimes = snapshot.opensAt != null && snapshot.closesAt != null
@@ -118,6 +140,9 @@ public class SupplyTrack {
 		}
 		if (snapshot.applicationMethod != null) {
 			applicationMethod = snapshot.applicationMethod;
+		}
+		if (snapshot.applicationAvailability == ApplicationAvailability.CONDITIONAL) {
+			requireApplicationConfirmation();
 		}
 	}
 

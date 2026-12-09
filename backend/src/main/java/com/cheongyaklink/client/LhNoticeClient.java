@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -72,10 +73,13 @@ public class LhNoticeClient {
 		if (differentNotice) {
 			throw new LhNoticeClientException("LH detail response returned a different notice ID");
 		}
-		List<LhNoticeDetailResponse.Schedule> schedules = parts.stream()
-				.map(ResponsePart::schedules).filter(Objects::nonNull).flatMap(List::stream)
+		return new LhNoticeDetailResponse(detailRows(parts, ResponsePart::schedules),
+				detailRows(parts, ResponsePart::receptionOffices), detailRows(parts, ResponsePart::notes));
+	}
+
+	private <T> List<T> detailRows(List<ResponsePart> parts, Function<ResponsePart, List<T>> rows) {
+		return parts.stream().map(rows).filter(Objects::nonNull).flatMap(List::stream)
 				.filter(Objects::nonNull).toList();
-		return new LhNoticeDetailResponse(schedules);
 	}
 
 	private List<ResponsePart> fetch(String path, String serviceKey, Map<String, String> parameters) {
@@ -124,7 +128,9 @@ public class LhNoticeClient {
 			@JsonProperty("resHeader") List<Header> headers,
 			@JsonProperty("dsList") List<LhNoticeListResponse.Item> items,
 			@JsonProperty("dsSch") List<Search> search,
-			@JsonProperty("dsSplScdl") List<LhNoticeDetailResponse.Schedule> schedules) {
+			@JsonProperty("dsSplScdl") List<LhNoticeDetailResponse.Schedule> schedules,
+			@JsonProperty("dsCtrtPlc") List<LhNoticeDetailResponse.ReceptionOffice> receptionOffices,
+			@JsonProperty("dsEtcInfo") List<LhNoticeDetailResponse.NoticeNotes> notes) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

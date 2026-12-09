@@ -2,6 +2,7 @@ package com.cheongyaklink.notice.service;
 
 import com.cheongyaklink.notice.domain.Notice;
 import com.cheongyaklink.notice.domain.SupplyTrack;
+import com.cheongyaklink.notice.enums.ApplicationAvailability;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
 import com.cheongyaklink.notice.repository.SupplyTrackRepository;
@@ -32,7 +33,7 @@ public class NoticeSaveService {
 		Notice notice = noticeRepository.findForUpdateBySourceAndExternalNoticeId(snapshot.getSource(),
 				snapshot.getExternalNoticeId()).orElse(null);
 		if (notice == null) {
-			updateCommonPeriod(snapshot, collected.schedules().commonPeriod());
+			updateCommonPeriod(snapshot, collected.schedules(), List.of());
 			Notice savedNotice = noticeRepository.save(snapshot);
 			for (SupplyTrack track : collected.schedules().supplyTracks()) {
 				saveTrack(savedNotice, track);
@@ -62,22 +63,32 @@ public class NoticeSaveService {
 	}
 
 	private void mergeSchedules(Notice notice, CollectedSchedules schedules) {
-		updateCommonPeriod(notice, schedules.commonPeriod());
+		List<SupplyTrack> storedTracks = supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(notice.getId()));
+		updateCommonPeriod(notice, schedules, storedTracks);
 		Map<String, SupplyTrack> existingTracks = new HashMap<>();
-		for (SupplyTrack track : supplyTrackRepository.findByNotice_IdInOrderByIdAsc(List.of(notice.getId()))) {
+		for (SupplyTrack track : storedTracks) {
 			existingTracks.put(track.getTrackKey(), track);
 		}
 		for (SupplyTrack track : schedules.supplyTracks()) {
-			SupplyTrack existing = existingTracks.get(track.getTrackKey());
+			SupplyTrack existing = existingTracks.remove(track.getTrackKey());
 			if (existing == null) {
 				saveTrack(notice, track);
 			} else {
 				existing.refreshFrom(track);
 			}
 		}
+		if (schedules.separatesSupplyPeriods()) {
+			existingTracks.values().stream().filter(LhLandlordScheduleParser::isFromReceptionGuide)
+					.forEach(SupplyTrack::clearApplicationSchedule);
+		}
 	}
 
-	private void updateCommonPeriod(Notice notice, ApplicationPeriod period) {
+	private void updateCommonPeriod(Notice notice, CollectedSchedules schedules, List<SupplyTrack> storedTracks) {
+		if (schedules.separatesSupplyPeriods() || storedTracks.stream().anyMatch(LhLandlordScheduleParser::isFromReceptionGuide)) {
+			notice.clearApplicationSchedule();
+			return;
+		}
+		ApplicationPeriod period = schedules.commonPeriod();
 		notice.updateApplicationSchedule(period.opensAt(), period.closesAt());
 		notice.updateApplicationDates(period.opensOn(), period.closesOn());
 	}
@@ -86,6 +97,9 @@ public class NoticeSaveService {
 		SupplyTrack track = new SupplyTrack(notice, snapshot.getTrackKey(), snapshot.getTrackName(),
 				snapshot.getOpensAt(), snapshot.getClosesAt(), snapshot.getApplicationMethod(), snapshot.getScheduleSource());
 		track.updateApplicationDates(snapshot.getOpensOn(), snapshot.getClosesOn());
+		if (snapshot.getApplicationAvailability() == ApplicationAvailability.CONDITIONAL) {
+			track.requireApplicationConfirmation();
+		}
 		supplyTrackRepository.save(track);
 	}
 }

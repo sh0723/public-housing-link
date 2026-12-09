@@ -7,6 +7,7 @@ import com.cheongyaklink.notice.dto.NoticeListRequest;
 import com.cheongyaklink.notice.dto.NoticeListResponse;
 import com.cheongyaklink.notice.dto.NoticeResponse;
 import com.cheongyaklink.notice.dto.SupplyTrackResponse;
+import com.cheongyaklink.notice.enums.ApplicationAvailability;
 import com.cheongyaklink.notice.enums.ApplicationStatus;
 import com.cheongyaklink.notice.enums.NoticeStatus;
 import com.cheongyaklink.notice.repository.NoticeRepository;
@@ -45,6 +46,10 @@ public class NoticeService {
 		Map<Long, List<SupplyTrackResponse>> tracksByNoticeId = new HashMap<>();
 		if (!noticeIds.isEmpty()) {
 			for (SupplyTrack track : supplyTrackRepository.findByNotice_IdInOrderByIdAsc(noticeIds)) {
+				if (LhLandlordScheduleParser.isFromReceptionGuide(track)
+						&& track.getOpensAt() == null && track.getOpensOn() == null) {
+					continue;
+				}
 				tracksByNoticeId.computeIfAbsent(track.getNotice().getId(), id -> new ArrayList<>())
 						.add(toSupplyTrackResponse(track, now));
 			}
@@ -75,9 +80,13 @@ public class NoticeService {
 	}
 
 	private SupplyTrackResponse toSupplyTrackResponse(SupplyTrack track, Instant now) {
+		ApplicationAvailability availability = track.getApplicationAvailability();
+		boolean conditional = availability == ApplicationAvailability.CONDITIONAL;
+		ApplicationStatus status = conditional ? ApplicationStatus.NEEDS_CONFIRMATION
+				: ApplicationStatus.fromSchedule(track.getOpensAt(), track.getClosesAt(), now);
 		return new SupplyTrackResponse(track.getId(), track.getTrackName(), track.getOpensAt(), track.getClosesAt(),
-				track.getOpensOn(), track.getClosesOn(),
-				ApplicationStatus.fromSchedule(track.getOpensAt(), track.getClosesAt(), now), track.getApplicationMethod(),
-				track.getApplicationUrl(), track.getApplicationUrlType(), track.hasEligibilityRules());
+				track.getOpensOn(), track.getClosesOn(), status, availability, track.getApplicationMethod(),
+				conditional ? null : track.getApplicationUrl(), conditional ? null : track.getApplicationUrlType(),
+				track.hasEligibilityRules());
 	}
 }

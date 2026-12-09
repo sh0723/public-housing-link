@@ -142,6 +142,31 @@ class NoticeListTests {
 	}
 
 	@Test
+	void excludesConditionalTracksAndTheirCommonScheduleFromTheOpenFilter() throws Exception {
+		Instant now = Instant.now();
+		Instant opensAt = now.minus(1, ChronoUnit.DAYS);
+		Instant closesAt = now.plus(1, ChronoUnit.DAYS);
+		String program = "LANDLORD_RENTAL";
+		Notice notice = saveNotice("conditional", program, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		notice.updateApplicationSchedule(opensAt, closesAt);
+		saveTrack(notice, "일반공급", opensAt, closesAt);
+		jdbc.update("""
+				update supply_tracks set application_availability = 'CONDITIONAL',
+				  application_url = 'https://apply.lh.or.kr/application', application_url_type = 'DIRECT'
+				where notice_id = ?
+				""", notice.getId());
+
+		mvc.perform(get("/api/notices").param("housingProgram", program))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationAvailability").value("CONDITIONAL"))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationStatus").value("NEEDS_CONFIRMATION"))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationUrl").value(nullValue()));
+		mvc.perform(get("/api/notices").param("housingProgram", program).param("openOnly", "true"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@Test
 	void returnsAnEmptyPageWithDefaults() throws Exception {
 		mvc.perform(get("/api/notices"))
 				.andExpect(status().isOk())

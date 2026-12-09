@@ -156,4 +156,11 @@ public class Notice {
 			applicationClosesOn = closesOn;
 		}
 	}
+
+	public void clearApplicationSchedule() {
+		applicationOpensAt = null;
+		applicationClosesAt = null;
+		applicationOpensOn = null;
+		applicationClosesOn = null;
+	}
 }
