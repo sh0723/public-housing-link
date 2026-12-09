@@ -79,10 +79,13 @@ public class NoticeSaveService {
 
 	private void updateCommonPeriod(Notice notice, ApplicationPeriod period) {
 		notice.updateApplicationSchedule(period.opensAt(), period.closesAt());
+		notice.updateApplicationDates(period.opensOn(), period.closesOn());
 	}
 
 	private void saveTrack(Notice notice, SupplyTrack snapshot) {
-		supplyTrackRepository.save(new SupplyTrack(notice, snapshot.getTrackKey(), snapshot.getTrackName(),
-				snapshot.getOpensAt(), snapshot.getClosesAt(), snapshot.getApplicationMethod(), snapshot.getScheduleSource()));
+		SupplyTrack track = new SupplyTrack(notice, snapshot.getTrackKey(), snapshot.getTrackName(),
+				snapshot.getOpensAt(), snapshot.getClosesAt(), snapshot.getApplicationMethod(), snapshot.getScheduleSource());
+		track.updateApplicationDates(snapshot.getOpensOn(), snapshot.getClosesOn());
+		supplyTrackRepository.save(track);
 	}
 }

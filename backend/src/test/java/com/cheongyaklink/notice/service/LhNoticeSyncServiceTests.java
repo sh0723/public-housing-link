@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,6 +116,34 @@ class LhNoticeSyncServiceTests {
 		assertThatThrownBy(() -> syncService.refreshNotice("0000000000"))
 				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("0000000000");
 		verifyNoInteractions(client);
+	}
+
+	@Test
+	@Transactional
+	void selectsDateOnlyNoticesThroughTheKoreanCutoffDay() {
+		Instant cutoff = Instant.parse("2026-12-07T15:00:00Z");
+		LocalDate cutoffOn = cutoff.atZone(SEOUL).toLocalDate();
+		LocalDate from = cutoffOn.minusDays(1);
+		storeDateOnly("date-common-current", from.minusDays(30), cutoffOn, false);
+		storeDateOnly("date-track-current", from.minusDays(30), cutoffOn, true);
+		storeDateOnly("date-common-expired", from, cutoffOn.minusDays(1), false);
+		storeDateOnly("date-track-expired", from, cutoffOn.minusDays(1), true);
+
+		assertThat(noticeRepository.findSyncCandidates("LH", cutoff, cutoffOn, from, cutoffOn))
+				.extracting(Notice::getExternalNoticeId)
+				.contains("date-common-current", "date-track-current")
+				.doesNotContain("date-common-expired", "date-track-expired");
+	}
+
+	private void storeDateOnly(String id, LocalDate publishedOn, LocalDate closesOn, boolean trackOnly) {
+		Notice notice = new Notice("LH", id, DETAIL_CODES, "LH", "HAPPY_HOUSING", id, publishedOn,
+				"https://apply.lh.or.kr/", NoticeStatus.PUBLISHED, Instant.EPOCH);
+		ApplicationPeriod period = new ApplicationPeriod(null, null, closesOn, closesOn);
+		SupplyTrack track = new SupplyTrack(notice, "general", "일반공급");
+		track.updateApplicationDates(closesOn, closesOn);
+		saveService.save(new CollectedNotice(notice, trackOnly
+				? new CollectedSchedules(List.of(track), ApplicationPeriod.UNKNOWN)
+				: new CollectedSchedules(List.of(), period)));
 	}
 
 	private void store(String id, LocalDate publishedOn, Instant opensAt, Instant closesAt) {

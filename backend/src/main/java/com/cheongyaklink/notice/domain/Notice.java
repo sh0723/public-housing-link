@@ -1,6 +1,7 @@
 package com.cheongyaklink.notice.domain;
 
 import com.cheongyaklink.notice.enums.NoticeStatus;
+import com.cheongyaklink.notice.schedule.ApplicationDates;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -85,6 +86,12 @@ public class Notice {
 	@Column(name = "application_closes_at")
 	private Instant applicationClosesAt;
 
+	@Column(name = "application_opens_on")
+	private LocalDate applicationOpensOn;
+
+	@Column(name = "application_closes_on")
+	private LocalDate applicationClosesOn;
+
 	public Notice(String source, String externalNoticeId, Map<String, String> sourceDetailKeys,
 			String issuer, String housingProgram, String title, LocalDate publishedOn,
 			String officialNoticeUrl, NoticeStatus status, Instant lastSyncedAt) {
@@ -135,6 +142,18 @@ public class Notice {
 		if (opensAt != null && closesAt != null && opensAt.isBefore(closesAt)) {
 			applicationOpensAt = opensAt;
 			applicationClosesAt = closesAt;
+			applicationOpensOn = null;
+			applicationClosesOn = null;
+		}
+	}
+
+	public void updateApplicationDates(LocalDate opensOn, LocalDate closesOn) {
+		ApplicationDates dates = new ApplicationDates(opensOn, closesOn);
+		if (dates.isKnown() && !dates.matches(applicationOpensAt, applicationClosesAt)) {
+			applicationOpensAt = null;
+			applicationClosesAt = null;
+			applicationOpensOn = opensOn;
+			applicationClosesOn = closesOn;
 		}
 	}
 }

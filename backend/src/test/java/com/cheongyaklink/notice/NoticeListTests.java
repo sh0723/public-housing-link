@@ -7,6 +7,7 @@ import com.cheongyaklink.notice.service.LhNoticeStatusService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -112,6 +113,32 @@ class NoticeListTests {
 				.andExpect(jsonPath("$.items[*].applicationSchedule.opensAt",
 						containsInAnyOrder(yesterday.toString(), yesterday.toString())))
 				.andExpect(jsonPath("$.items[*].applicationSchedule.applicationStatus", containsInAnyOrder("OPEN", "OPEN")));
+	}
+
+	@Test
+	void returnsDateOnlySchedulesWithoutTreatingThemAsOpen() throws Exception {
+		Instant now = Instant.now();
+		LocalDate today = now.atZone(ZoneId.of("Asia/Seoul")).toLocalDate();
+		Notice notice = saveNotice("date-only", YOUTH_RENTAL, NoticeStatus.PUBLISHED, PUBLISHED_ON, now);
+		notice.updateApplicationDates(today.minusDays(1), today.plusDays(1));
+		saveTrack(notice, "named date-only track", null, null);
+		jdbc.update("update supply_tracks set opens_on = ?, closes_on = ? where notice_id = ?",
+				today, today, notice.getId());
+
+		mvc.perform(get("/api/notices").param("housingProgram", YOUTH_RENTAL))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].applicationSchedule.opensAt").value(nullValue()))
+				.andExpect(jsonPath("$.items[0].applicationSchedule.closesAt").value(nullValue()))
+				.andExpect(jsonPath("$.items[0].applicationSchedule.opensOn").value(today.minusDays(1).toString()))
+				.andExpect(jsonPath("$.items[0].applicationSchedule.closesOn").value(today.plusDays(1).toString()))
+				.andExpect(jsonPath("$.items[0].applicationSchedule.applicationStatus").value("NEEDS_CONFIRMATION"))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].opensOn").value(today.toString()))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].closesOn").value(today.toString()))
+				.andExpect(jsonPath("$.items[0].supplyTracks[0].applicationStatus").value("NEEDS_CONFIRMATION"));
+
+		mvc.perform(get("/api/notices").param("housingProgram", YOUTH_RENTAL).param("openOnly", "true"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(0));
 	}
 
 	@Test

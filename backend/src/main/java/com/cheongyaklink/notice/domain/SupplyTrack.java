@@ -1,5 +1,6 @@
 package com.cheongyaklink.notice.domain;
 
+import com.cheongyaklink.notice.schedule.ApplicationDates;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -60,6 +61,12 @@ public class SupplyTrack {
 	@Column(name = "closes_at")
 	private Instant closesAt;
 
+	@Column(name = "opens_on")
+	private LocalDate opensOn;
+
+	@Column(name = "closes_on")
+	private LocalDate closesOn;
+
 	@Column(name = "application_method", length = 32)
 	private String applicationMethod;
 
@@ -97,14 +104,32 @@ public class SupplyTrack {
 
 	public void refreshFrom(SupplyTrack snapshot) {
 		trackName = snapshot.trackName;
-		if (snapshot.opensAt != null && snapshot.closesAt != null) {
+		boolean hasTimes = snapshot.opensAt != null && snapshot.closesAt != null
+				&& snapshot.opensAt.isBefore(snapshot.closesAt);
+		if (hasTimes) {
 			opensAt = snapshot.opensAt;
 			closesAt = snapshot.closesAt;
+			opensOn = null;
+			closesOn = null;
+		}
+		if (hasTimes || updateApplicationDates(snapshot.opensOn, snapshot.closesOn)) {
 			scheduleSource = snapshot.scheduleSource;
 			scheduleSourceUrl = snapshot.scheduleSourceUrl;
 		}
 		if (snapshot.applicationMethod != null) {
 			applicationMethod = snapshot.applicationMethod;
 		}
+	}
+
+	public boolean updateApplicationDates(LocalDate start, LocalDate end) {
+		ApplicationDates dates = new ApplicationDates(start, end);
+		if (!dates.isKnown() || dates.matches(opensAt, closesAt)) {
+			return false;
+		}
+		opensAt = null;
+		closesAt = null;
+		opensOn = start;
+		closesOn = end;
+		return true;
 	}
 }

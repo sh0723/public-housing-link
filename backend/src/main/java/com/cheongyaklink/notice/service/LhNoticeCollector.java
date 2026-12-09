@@ -127,7 +127,8 @@ public class LhNoticeCollector {
 			}
 			ApplicationPeriod period = parsePeriod(schedule);
 			SupplyTrack track = new SupplyTrack(notice, key, name, period.opensAt(), period.closesAt(),
-					applicationMethod(schedule.applicationMethod()), period.opensAt() == null ? null : "LH_DETAIL_API");
+					applicationMethod(schedule.applicationMethod()), period.equals(ApplicationPeriod.UNKNOWN) ? null : "LH_DETAIL_API");
+			track.updateApplicationDates(period.opensOn(), period.closesOn());
 			SupplyTrack previous = tracks.putIfAbsent(key, track);
 			if (previous != null && !sameSchedule(previous, track)) {
 				ambiguousKeys.add(key);
@@ -141,6 +142,13 @@ public class LhNoticeCollector {
 
 	private ApplicationPeriod parsePeriod(Schedule schedule) {
 		String period = clean(schedule.applicationPeriod());
+		if (period.isEmpty() || period.equals("~")) {
+			LocalDate opensOn = parseDate(schedule.applicationStart());
+			LocalDate closesOn = parseDate(schedule.applicationEnd());
+			if (opensOn != null && closesOn != null && !opensOn.isAfter(closesOn)) {
+				return new ApplicationPeriod(null, null, opensOn, closesOn);
+			}
+		}
 		String[] bounds = period.isEmpty()
 				? new String[] {schedule.applicationStart(), schedule.applicationEnd()}
 				: period.split("~", -1);
@@ -168,6 +176,8 @@ public class LhNoticeCollector {
 	private boolean sameSchedule(SupplyTrack previous, SupplyTrack current) {
 		return Objects.equals(previous.getOpensAt(), current.getOpensAt())
 				&& Objects.equals(previous.getClosesAt(), current.getClosesAt())
+				&& Objects.equals(previous.getOpensOn(), current.getOpensOn())
+				&& Objects.equals(previous.getClosesOn(), current.getClosesOn())
 				&& Objects.equals(previous.getApplicationMethod(), current.getApplicationMethod());
 	}
 
@@ -207,7 +217,11 @@ public class LhNoticeCollector {
 	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
 	}
 
-	record ApplicationPeriod(Instant opensAt, Instant closesAt) {
+	record ApplicationPeriod(Instant opensAt, Instant closesAt, LocalDate opensOn, LocalDate closesOn) {
 		static final ApplicationPeriod UNKNOWN = new ApplicationPeriod(null, null);
+
+		ApplicationPeriod(Instant opensAt, Instant closesAt) {
+			this(opensAt, closesAt, null, null);
+		}
 	}
 }
