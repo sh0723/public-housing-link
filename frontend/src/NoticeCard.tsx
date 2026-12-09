@@ -59,12 +59,18 @@ function ScheduleDate({ value }: { value: string }) {
 }
 
 function applicationLink(track: SupplyTrack) {
+  if (track.applicationAvailability === 'CONDITIONAL') return undefined
+
   const url = webUrl(track.applicationUrl)
   const label = applicationLinkLabels.get(track.applicationUrlType ?? '')
   return url && label ? { url, label } : undefined
 }
 
-function ScheduleDetails({ name, schedule }: { name: string; schedule: ApplicationSchedule }) {
+function ScheduleDetails({ name, schedule, statusLabel }: {
+  name: string
+  schedule: ApplicationSchedule
+  statusLabel?: string
+}) {
   const { opensAt, closesAt, opensOn, closesOn } = schedule
   const dateOnly = !opensAt && !closesAt && opensOn && closesOn
 
@@ -73,7 +79,7 @@ function ScheduleDetails({ name, schedule }: { name: string; schedule: Applicati
       <h3 className="track-heading">
         <span className="track-name">{name}</span>
         <span className="badge" data-status={schedule.applicationStatus}>
-          {dateOnly ? '접수 시각 확인 필요' : applicationStatuses[schedule.applicationStatus]}
+          {statusLabel ?? (dateOnly ? '접수 시각 확인 필요' : applicationStatuses[schedule.applicationStatus])}
         </span>
       </h3>
       <dl className="track-schedule">
@@ -96,18 +102,32 @@ function ScheduleDetails({ name, schedule }: { name: string; schedule: Applicati
   )
 }
 
-function SupplyTrackRow({ track, link }: { track: SupplyTrack; link: ReturnType<typeof applicationLink> }) {
+function SupplyTrackRow({ track, link, noticeUrl }: {
+  track: SupplyTrack
+  link: ReturnType<typeof applicationLink>
+  noticeUrl: string | undefined
+}) {
   const method = applicationMethods.get(track.applicationMethod ?? '')
+  const conditional = track.applicationAvailability === 'CONDITIONAL'
 
   return (
     <li className="track">
-      <ScheduleDetails name={track.trackName} schedule={track} />
-      {(method || link) && (
+      <div>
+        <ScheduleDetails name={track.trackName} schedule={track}
+          statusLabel={conditional ? '진행 여부 확인 필요' : undefined} />
+        {conditional && <p className="notice-note">우선공급 결과에 따라 진행되지 않을 수 있어요.</p>}
+      </div>
+      {(method || link || (conditional && noticeUrl)) && (
         <div className="track-action">
           {method && <span>{method}</span>}
           {link && (
             <a className="button" href={link.url} target="_blank" rel="noopener noreferrer">
               {link.label} <span aria-hidden="true">↗</span><span className="sr-only"> (새 창)</span>
+            </a>
+          )}
+          {conditional && noticeUrl && (
+            <a className="button" href={noticeUrl} target="_blank" rel="noopener noreferrer">
+              공고 원문 <span aria-hidden="true">↗</span><span className="sr-only"> (새 창)</span>
             </a>
           )}
         </div>
@@ -116,7 +136,7 @@ function SupplyTrackRow({ track, link }: { track: SupplyTrack; link: ReturnType<
   )
 }
 
-function NoticeSchedule({ notice }: { notice: Notice }) {
+function NoticeSchedule({ notice, noticeUrl }: { notice: Notice; noticeUrl: string | undefined }) {
   const [expanded, setExpanded] = useState(false)
   const scheduleId = `notice-${notice.id}-schedule`
   const commonSchedule = notice.applicationSchedule
@@ -138,7 +158,9 @@ function NoticeSchedule({ notice }: { notice: Notice }) {
             <ScheduleDetails name="공고 전체 접수 기간" schedule={commonSchedule} />
           </li>
         )}
-        {visibleRows.map(({ track, link }) => <SupplyTrackRow key={track.id} track={track} link={link} />)}
+        {visibleRows.map(({ track, link }) => (
+          <SupplyTrackRow key={track.id} track={track} link={link} noticeUrl={noticeUrl} />
+        ))}
       </ul>
       {remainingCount > 0 && (
         <button
@@ -179,7 +201,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
           ) : notice.title}
         </h2>
       </header>
-      {notice.status === 'PUBLISHED' && <NoticeSchedule notice={notice} />}
+      {notice.status === 'PUBLISHED' && <NoticeSchedule notice={notice} noticeUrl={noticeUrl} />}
     </article>
   )
 }

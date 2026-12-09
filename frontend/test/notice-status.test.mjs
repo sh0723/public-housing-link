@@ -70,6 +70,41 @@ test('a published notice keeps its source, schedules and official application li
   assert.match(html, /공식 신청 페이지/)
 })
 
+test('separate supply tracks show date-only visits and conditional online times without an apply link', () => {
+  const notice = {
+    ...publishedNotice,
+    applicationSchedule: null,
+    supplyTracks: [
+      {
+        id: 2,
+        trackName: '우선공급',
+        opensAt: null,
+        closesAt: null,
+        opensOn: '2026-12-16',
+        closesOn: '2026-12-17',
+        applicationMethod: 'VISIT',
+        applicationStatus: 'NEEDS_CONFIRMATION',
+      },
+      {
+        ...publishedNotice.supplyTracks[0],
+        id: 3,
+        opensAt: '2026-12-21T01:00:00Z',
+        closesAt: '2026-12-22T07:10:00Z',
+        applicationAvailability: 'CONDITIONAL',
+        applicationStatus: 'NEEDS_CONFIRMATION',
+      },
+    ],
+  }
+  const html = renderToStaticMarkup(createElement(NoticeCard, { notice }))
+
+  assert.match(html, /우선공급.*접수 시각 확인 필요.*2026-12-16.*2026-12-17.*방문 접수/)
+  assert.match(html, /일반공급.*진행 여부 확인 필요.*2026-12-21T01:00:00Z.*2026-12-22T07:10:00Z.*온라인 접수/)
+  assert.match(html, /우선공급 결과에 따라 진행되지 않을 수 있어요/)
+  assert.equal(html.split(officialNoticeUrl).length - 1, 2)
+  assert.ok(!html.includes(applicationUrl))
+  assert.doesNotMatch(html, /접수 중|공고 전체 접수 기간/)
+})
+
 test('date-only common and track schedules show dates and an unconfirmed time', () => {
   const dateOnly = {
     opensAt: null,

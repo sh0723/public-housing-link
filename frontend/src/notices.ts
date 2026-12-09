@@ -30,6 +30,7 @@ export type SupplyTrack = ApplicationSchedule & {
   id: number
   trackName: string
   applicationMethod: string | null
+  applicationAvailability?: 'STANDARD' | 'CONDITIONAL'
   applicationUrl: string | null
   applicationUrlType: string | null
 }
