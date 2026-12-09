@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class LhNoticeCollector {
 
-	private static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
+	static final ZoneId LH_TIME_ZONE = ZoneId.of("Asia/Seoul");
 	private static final DateTimeFormatter LH_DATE = DateTimeFormatter.ofPattern("uuuu.MM.dd")
 			.withResolverStyle(ResolverStyle.STRICT);
 	private static final DateTimeFormatter LH_DATE_TIME = DateTimeFormatter.ofPattern("uuuu.MM.dd H:mm[:ss]")
@@ -149,17 +149,19 @@ public class LhNoticeCollector {
 				return new ApplicationPeriod(null, null, opensOn, closesOn);
 			}
 		}
-		String[] bounds = period.isEmpty()
-				? new String[] {schedule.applicationStart(), schedule.applicationEnd()}
-				: period.split("~", -1);
+		return parseExactPeriod(period, schedule.applicationStart(), schedule.applicationEnd());
+	}
+
+	static ApplicationPeriod parseExactPeriod(String period, String start, String end) {
+		period = clean(period);
+		String[] bounds = period.isEmpty() ? new String[] {start, end} : period.split("~", -1);
 		if (bounds.length != 2) {
 			return ApplicationPeriod.UNKNOWN;
 		}
 		try {
 			LocalDateTime opens = LocalDateTime.parse(clean(bounds[0]), LH_DATE_TIME);
 			LocalDateTime closes = LocalDateTime.parse(clean(bounds[1]), LH_DATE_TIME);
-			if (opens.isBefore(closes) && matchesDate(opens, schedule.applicationStart())
-					&& matchesDate(closes, schedule.applicationEnd())) {
+			if (opens.isBefore(closes) && matchesDate(opens, start) && matchesDate(closes, end)) {
 				return new ApplicationPeriod(opens.atZone(LH_TIME_ZONE).toInstant(), closes.atZone(LH_TIME_ZONE).toInstant());
 			}
 		} catch (DateTimeParseException exception) {
@@ -168,7 +170,7 @@ public class LhNoticeCollector {
 		return ApplicationPeriod.UNKNOWN;
 	}
 
-	private boolean matchesDate(LocalDateTime dateTime, String documentedDate) {
+	private static boolean matchesDate(LocalDateTime dateTime, String documentedDate) {
 		String date = clean(documentedDate);
 		return date.isEmpty() || dateTime.toLocalDate().equals(parseDate(date.split("\\s+", 2)[0]));
 	}
@@ -190,7 +192,7 @@ public class LhNoticeCollector {
 		};
 	}
 
-	private LocalDate parseDate(String value) {
+	static LocalDate parseDate(String value) {
 		String date = clean(value);
 		try {
 			DateTimeFormatter format = date.contains(".") ? LH_DATE : DateTimeFormatter.BASIC_ISO_DATE;
