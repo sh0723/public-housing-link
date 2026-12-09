@@ -141,6 +141,13 @@ public class LhNoticeCollector {
 
 	private ApplicationPeriod parsePeriod(Schedule schedule) {
 		String period = clean(schedule.applicationPeriod());
+		if (period.isEmpty() || period.equals("~")) {
+			LocalDate opensOn = parseDate(schedule.applicationStart());
+			LocalDate closesOn = parseDate(schedule.applicationEnd());
+			if (opensOn != null && closesOn != null && !opensOn.isAfter(closesOn)) {
+				return new ApplicationPeriod(null, null, opensOn, closesOn);
+			}
+		}
 		String[] bounds = period.isEmpty()
 				? new String[] {schedule.applicationStart(), schedule.applicationEnd()}
 				: period.split("~", -1);
@@ -207,7 +214,11 @@ public class LhNoticeCollector {
 	public record CollectedSchedules(List<SupplyTrack> supplyTracks, ApplicationPeriod commonPeriod) {
 	}
 
-	record ApplicationPeriod(Instant opensAt, Instant closesAt) {
+	record ApplicationPeriod(Instant opensAt, Instant closesAt, LocalDate opensOn, LocalDate closesOn) {
 		static final ApplicationPeriod UNKNOWN = new ApplicationPeriod(null, null);
+
+		ApplicationPeriod(Instant opensAt, Instant closesAt) {
+			this(opensAt, closesAt, null, null);
+		}
 	}
 }

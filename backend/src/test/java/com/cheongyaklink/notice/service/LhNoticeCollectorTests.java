@@ -118,6 +118,19 @@ class LhNoticeCollectorTests {
 	}
 
 	@Test
+	void readsTheCommonPeriodWhenLhOnlyProvidesDates() {
+		expectList("13", "2015122300020821", "26", "131", "03", "매입임대", "청년매입임대주택 예비입주자 모집");
+		expectDetail("2015122300020821", "131", "03", """
+				{"ACP_DTTM":"~","SBSC_ACP_ST_DT":"2026.10.14","SBSC_ACP_CLSG_DT":"2026.10.14"}
+				""");
+		Notice notice = collector.fetchPage("13", 1, 10, FROM, TO).notices().getFirst();
+
+		assertThat(collector.fetchSchedules(notice).commonPeriod()).isEqualTo(
+				new LhNoticeCollector.ApplicationPeriod(null, null, LocalDate.of(2026, 10, 14), LocalDate.of(2026, 10, 14)));
+		server.verify();
+	}
+
+	@Test
 	void leavesTheCommonPeriodUnknownWhenUnnamedSchedulesDisagree() {
 		expectList("13", "2015122300020821", "26", "131", "03", "매입임대", "청년매입임대주택 예비입주자 모집");
 		expectDetail("2015122300020821", "131", "03", """
