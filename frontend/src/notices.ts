@@ -1,7 +1,19 @@
 export const housingPrograms = new Map([
   ['PUBLIC_SALE', '공공분양'],
   ['HAPPY_HOUSING', '행복주택'],
+  ['NATIONAL_RENTAL', '국민임대'],
+  ['PERMANENT_RENTAL', '영구임대'],
+  ['PUBLIC_RENTAL', '공공임대'],
+  ['INTEGRATED_PUBLIC_RENTAL', '통합공공임대'],
   ['YOUTH_PURCHASE_RENTAL', '청년 매입임대'],
+  ['YOUTH_NEWLYWED_PURCHASE_RENTAL', '청년·신혼부부 매입임대 리츠'],
+  ['NEWLYWED_PURCHASE_RENTAL', '신혼·신생아 매입임대'],
+  ['DORMITORY_YOUTH_HOUSING', '기숙사형 청년주택'],
+  ['GENERAL_PURCHASE_RENTAL', '일반 매입임대'],
+  ['MULTI_CHILD_PURCHASE_RENTAL', '다자녀 매입임대'],
+  ['SENIOR_PURCHASE_RENTAL', '고령자 매입임대'],
+  ['DEUNDEUN_JEONSE', '든든전세'],
+  ['LANDLORD_RENTAL', '집주인 임대'],
 ])
 
 export type ApplicationStatus = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'NEEDS_CONFIRMATION'

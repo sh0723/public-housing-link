@@ -74,9 +74,34 @@ public class LhNoticeCollector {
 					&& (typeName.contains("공공분양") || compact(item.title()).contains("공공분양"))
 					? HousingProgram.PUBLIC_SALE : null;
 			case "06" -> supplyCode.equals("063") || typeName.equals("행복주택")
-					? HousingProgram.HAPPY_HOUSING : null;
-			case "13" -> supplyCode.equals("131") || supplyCode.equals("1315")
-					? HousingProgram.YOUTH_PURCHASE_RENTAL : null;
+					? HousingProgram.HAPPY_HOUSING : rentalProgram(clean(item.typeCode()));
+			case "13" -> welfareProgram(supplyCode);
+			default -> null;
+		};
+	}
+
+	// National, permanent and integrated rentals share SPL_INF_TP_CD 062, so the rental type code tells them apart.
+	private HousingProgram rentalProgram(String typeCode) {
+		return switch (typeCode) {
+			case "07" -> HousingProgram.NATIONAL_RENTAL;
+			case "08", "52" -> HousingProgram.PUBLIC_RENTAL;
+			case "09" -> HousingProgram.PERMANENT_RENTAL;
+			case "48" -> HousingProgram.INTEGRATED_PUBLIC_RENTAL;
+			default -> null;
+		};
+	}
+
+	private HousingProgram welfareProgram(String supplyCode) {
+		return switch (supplyCode) {
+			case "131", "1315" -> HousingProgram.YOUTH_PURCHASE_RENTAL;
+			case "130" -> HousingProgram.YOUTH_NEWLYWED_PURCHASE_RENTAL;
+			case "132" -> HousingProgram.NEWLYWED_PURCHASE_RENTAL;
+			case "133" -> HousingProgram.LANDLORD_RENTAL;
+			case "134" -> HousingProgram.DORMITORY_YOUTH_HOUSING;
+			case "135", "136" -> HousingProgram.GENERAL_PURCHASE_RENTAL;
+			case "141" -> HousingProgram.MULTI_CHILD_PURCHASE_RENTAL;
+			case "142" -> HousingProgram.SENIOR_PURCHASE_RENTAL;
+			case "144" -> HousingProgram.DEUNDEUN_JEONSE;
 			default -> null;
 		};
 	}
