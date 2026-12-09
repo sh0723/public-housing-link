@@ -32,6 +32,13 @@ const scheduleFormatter = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23',
 })
 
+const scheduleDateFormatter = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'UTC',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
 function webUrl(value: string | null) {
   if (!value) return undefined
 
@@ -47,6 +54,10 @@ function ScheduleTime({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{scheduleFormatter.format(new Date(value))}</time> : '확인 필요'
 }
 
+function ScheduleDate({ value }: { value: string }) {
+  return <time dateTime={value}>{scheduleDateFormatter.format(new Date(value))}</time>
+}
+
 function applicationLink(track: SupplyTrack) {
   const url = webUrl(track.applicationUrl)
   const label = applicationLinkLabels.get(track.applicationUrlType ?? '')
@@ -54,17 +65,32 @@ function applicationLink(track: SupplyTrack) {
 }
 
 function ScheduleDetails({ name, schedule }: { name: string; schedule: ApplicationSchedule }) {
+  const { opensAt, closesAt, opensOn, closesOn } = schedule
+  const dateOnly = !opensAt && !closesAt && opensOn && closesOn
+
   return (
     <div>
       <h3 className="track-heading">
         <span className="track-name">{name}</span>
         <span className="badge" data-status={schedule.applicationStatus}>
-          {applicationStatuses[schedule.applicationStatus]}
+          {dateOnly ? '접수 시각 확인 필요' : applicationStatuses[schedule.applicationStatus]}
         </span>
       </h3>
       <dl className="track-schedule">
-        <div><dt>시작</dt><dd><ScheduleTime value={schedule.opensAt} /></dd></div>
-        <div><dt>마감</dt><dd><ScheduleTime value={schedule.closesAt} /></dd></div>
+        {dateOnly ? (
+          <div>
+            <dt>접수 기간</dt>
+            <dd>
+              <ScheduleDate value={opensOn} />
+              {opensOn !== closesOn && <> ~ <ScheduleDate value={closesOn} /></>}
+            </dd>
+          </div>
+        ) : (
+          <>
+            <div><dt>시작</dt><dd><ScheduleTime value={opensAt} /></dd></div>
+            <div><dt>마감</dt><dd><ScheduleTime value={closesAt} /></dd></div>
+          </>
+        )}
       </dl>
     </div>
   )
